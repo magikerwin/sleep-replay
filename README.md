@@ -2,7 +2,7 @@
 
 No hardcoded animations: 10x memory replay and synaptic pruning emerge live from a < 50 KB Rust/WASM spiking neural network in your browser.
 
-> **Live Demo:** `https://<your-username>.github.io/why-ai-needs-to-sleep/` *(enable GitHub Pages on `main` to publish)*
+> 🚀 **[Try the Live WebAssembly Demo!](https://magikerwin.github.io/sleep-replay/)**
 
 ## What You Can Explore
 
@@ -40,8 +40,8 @@ Click the top-right **`🧠 Neuroscience ⇄ 🤖 Machine Learning`** toggle at 
 ### Build & Run Locally
 
 ```bash
-git clone https://github.com/<your-username>/why-ai-needs-to-sleep.git
-cd why-ai-needs-to-sleep
+git clone https://github.com/magikerwin/sleep-replay.git
+cd sleep-replay
 wasm-pack build --target web --release --out-dir web/pkg
 rm -f web/pkg/.gitignore
 python3 -m http.server 8080 --directory web
