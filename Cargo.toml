@@ -1,0 +1,18 @@
+[package]
+name = "sleep_snn"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Zero-copy SoA spiking neural network in Rust/WASM demonstrating hippocampal SWR replay, systems consolidation, and synaptic pruning."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "0.2"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
