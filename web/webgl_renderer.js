@@ -142,9 +142,27 @@ function buildIcosphere(subdivisions = 2) {
   return { positions, indices };
 }
 
-// Build subtle concentric latitude/meridian wireframe rings for spatial depth.
-function buildWireSphereLines(radius, latCount = 5, lonCount = 8, segs = 64) {
+// Match the exact Rust layout_pos brain deformation so wireframes hug both silhouettes cleanly.
+function deformBrainPoint(x, y, z, radius, isOuter) {
+  if (!isOuter) {
+    const nz = z / radius;
+    return [x * 0.92, y * 0.72 + 0.18 * (1.0 - nz * nz), z * 1.12];
+  }
+  const nx = x / radius;
+  const ny = y / radius;
+  const ax = Math.abs(nx);
+  const fissure = ax < 0.34 ? 0.76 + 0.24 * (ax / 0.34) : 1.0 + 0.08 * ax;
+  const baseFlat = ny < -0.22 ? 0.80 : 1.0;
+  return [x * 0.96 * fissure, y * 0.84 * baseFlat * fissure, z * 1.18];
+}
+
+// Build subtle latitude/meridian wireframe hugging the sculpted brain silhouette.
+function buildWireSphereLines(radius, latCount = 5, lonCount = 8, segs = 64, isOuter = false) {
   const verts = [];
+  const pushPt = (x, y, z) => {
+    const p = deformBrainPoint(x, y, z, radius, isOuter);
+    verts.push(p[0], p[1], p[2]);
+  };
   for (let i = 1; i <= latCount; i++) {
     const phi = -Math.PI * 0.5 + (Math.PI * i) / (latCount + 1);
     const y = Math.sin(phi) * radius;
@@ -152,8 +170,8 @@ function buildWireSphereLines(radius, latCount = 5, lonCount = 8, segs = 64) {
     for (let s = 0; s < segs; s++) {
       const a0 = (s / segs) * Math.PI * 2;
       const a1 = ((s + 1) / segs) * Math.PI * 2;
-      verts.push(Math.cos(a0) * r, y, Math.sin(a0) * r);
-      verts.push(Math.cos(a1) * r, y, Math.sin(a1) * r);
+      pushPt(Math.cos(a0) * r, y, Math.sin(a0) * r);
+      pushPt(Math.cos(a1) * r, y, Math.sin(a1) * r);
     }
   }
   for (let j = 0; j < lonCount; j++) {
@@ -163,44 +181,60 @@ function buildWireSphereLines(radius, latCount = 5, lonCount = 8, segs = 64) {
     for (let s = 0; s < segs; s++) {
       const p0 = (s / segs) * Math.PI * 2;
       const p1 = ((s + 1) / segs) * Math.PI * 2;
-      verts.push(Math.cos(p0) * ct * radius, Math.sin(p0) * radius, Math.cos(p0) * st * radius);
-      verts.push(Math.cos(p1) * ct * radius, Math.sin(p1) * radius, Math.cos(p1) * st * radius);
+      pushPt(Math.cos(p0) * ct * radius, Math.sin(p0) * radius, Math.cos(p0) * st * radius);
+      pushPt(Math.cos(p1) * ct * radius, Math.sin(p1) * radius, Math.cos(p1) * st * radius);
     }
   }
   return new Float32Array(verts);
 }
 
-// Build crisp two-plane 8x8 tensor stack wireframe guides matching the AI/ML layout 1:1.
-function buildTensorStackLines(spacing = 0.44, yLow = -0.96, yHigh = 0.96) {
-  const verts = [];
-  const half = 3.5 * spacing; // 1.54
-  const pad = half + 0.14;
-  const planes = [yLow, yHigh];
-  for (const y of planes) {
-    for (let i = 0; i < 8; i++) {
-      const c = (i - 3.5) * spacing;
-      // X-aligned grid line.
-      verts.push(-half, y, c, half, y, c);
-      // Z-aligned grid line.
-      verts.push(c, y, -half, c, y, half);
-    }
-    // Outer frame border slightly padded around the 8x8 nodes.
-    verts.push(-pad, y, -pad, pad, y, -pad);
-    verts.push(pad, y, -pad, pad, y, pad);
-    verts.push(pad, y, pad, -pad, y, pad);
-    verts.push(-pad, y, pad, -pad, y, -pad);
+// Build crisp left 8x8 Replay Buffer grid + 4 vertical 4x4 Base Model layers matching Rust layout_pos 1:1.
+function buildNeuralNetLines() {
+  const lower = [];
+  const upper = [];
+  const pillars = [];
+
+  // Left vertical 8x8 Replay Buffer plane at x = -1.90.
+  const bx = -1.90;
+  const bHalf = 3.5 * 0.32;
+  const bPad = bHalf + 0.14;
+  for (let i = 0; i < 8; i++) {
+    const c = (i - 3.5) * 0.32;
+    lower.push(bx, -bHalf, c, bx, bHalf, c);
+    lower.push(bx, c, -bHalf, bx, c, bHalf);
   }
-  // 4 subtle vertical corner pillars connecting Replay Buffer plane -> Base Model plane.
-  const corners = [
-    [-pad, -pad], [pad, -pad], [pad, pad], [-pad, pad],
-  ];
-  for (const [cx, cz] of corners) {
-    verts.push(cx, yLow, cz, cx, yHigh, cz);
+  lower.push(bx, -bPad, -bPad, bx, bPad, -bPad);
+  lower.push(bx, bPad, -bPad, bx, bPad, bPad);
+  lower.push(bx, bPad, bPad, bx, -bPad, bPad);
+  lower.push(bx, -bPad, bPad, bx, -bPad, -bPad);
+
+  // 4 vertical 4x4 Base Model layers at x = -0.55, 0.27, 1.09, 1.91.
+  const lHalf = 1.5 * 0.56;
+  const lPad = lHalf + 0.16;
+  for (let l = 0; l < 4; l++) {
+    const lx = -0.55 + l * 0.82;
+    for (let i = 0; i < 4; i++) {
+      const c = (i - 1.5) * 0.56;
+      upper.push(lx, -lHalf, c, lx, lHalf, c);
+      upper.push(lx, c, -lHalf, lx, c, lHalf);
+    }
+    upper.push(lx, -lPad, -lPad, lx, lPad, -lPad);
+    upper.push(lx, lPad, -lPad, lx, lPad, lPad);
+    upper.push(lx, lPad, lPad, lx, -lPad, lPad);
+    upper.push(lx, -lPad, lPad, lx, -lPad, -lPad);
+  }
+
+  // 4 subtle horizontal violet bus rails linking buffer -> L1 -> L2 -> L3 -> L4.
+  const xEnd = -0.55 + 3 * 0.82;
+  const corners = [[-lPad, -lPad], [lPad, -lPad], [lPad, lPad], [-lPad, lPad]];
+  for (const [cy, cz] of corners) {
+    pillars.push(bx, cy, cz, -0.55, cy, cz);
+    pillars.push(-0.55, cy, cz, xEnd, cy, cz);
   }
   return {
-    lower: new Float32Array(verts.slice(0, (16 + 4) * 6)),
-    upper: new Float32Array(verts.slice((16 + 4) * 6, (32 + 8) * 6)),
-    pillars: new Float32Array(verts.slice((32 + 8) * 6)),
+    lower: new Float32Array(lower),
+    upper: new Float32Array(upper),
+    pillars: new Float32Array(pillars),
   };
 }
 
@@ -255,11 +289,13 @@ out float vLayer;
 out float vHue;
 
 void main() {
-  // Morph smoothly between organic spherical somas (Neuro) and beveled compute voxels (AI/ML).
+  // Morph smoothly between organic sculpted somas (Neuro) and beveled compute voxels (AI/ML).
+  float somaRipple = 1.0 + 0.10 * sin(aPos.x * 5.0) * cos(aPos.y * 5.0) * sin(aPos.z * 5.0);
+  vec3 bioPos = aPos * somaRipple;
   vec3 pAbs = abs(aPos);
   float mMax = max(pAbs.x, max(pAbs.y, pAbs.z));
   vec3 cubePos = (aPos / max(mMax, 0.001)) * 0.78;
-  vec3 morphed = mix(aPos, mix(cubePos, aPos, 0.14), uDomainMix);
+  vec3 morphed = mix(bioPos, mix(cubePos, aPos, 0.14), uDomainMix);
   float scale = aInst1.w * mix(1.0, 1.12, uDomainMix);
   vec3 worldPos = aInst0.xyz + morphed * scale;
   vNormal = morphed;
@@ -558,8 +594,8 @@ export class WebGLRenderer {
   _initGeometry() {
     const gl = this.gl;
 
-    // 1. Geodesic wireframe shells (inner R=1.15, outer R=2.35) for Neuroscience view.
-    const innerLines = buildWireSphereLines(1.15, 5, 8, 64);
+    // 1. Sculpted brain wireframes (inner hippocampus arch & outer two-hemisphere cortex).
+    const innerLines = buildWireSphereLines(1.15, 5, 8, 64, false);
     this.innerWireCount = innerLines.length / 3;
     this.vaoInnerWire = gl.createVertexArray();
     gl.bindVertexArray(this.vaoInnerWire);
@@ -569,7 +605,7 @@ export class WebGLRenderer {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
 
-    const outerLines = buildWireSphereLines(2.35, 5, 8, 64);
+    const outerLines = buildWireSphereLines(2.35, 5, 8, 64, true);
     this.outerWireCount = outerLines.length / 3;
     this.vaoOuterWire = gl.createVertexArray();
     gl.bindVertexArray(this.vaoOuterWire);
@@ -579,8 +615,8 @@ export class WebGLRenderer {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
 
-    // 1b. Stacked 8x8 tensor planes + corner frame pillars for AI/ML view.
-    const tensor = buildTensorStackLines(0.44, -0.96, 0.96);
+    // 1b. Left 8x8 Replay Buffer + 4 vertical 4x4 Base Model layers + horizontal bus rails.
+    const tensor = buildNeuralNetLines();
     const makeStaticLineVao = (arr) => {
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);

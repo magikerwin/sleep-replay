@@ -1,5 +1,5 @@
-import init, { SleepSnn } from './pkg/sleep_snn.js?v=3';
-import { WebGLRenderer } from './webgl_renderer.js?v=6';
+import init, { SleepSnn } from './pkg/sleep_snn.js?v=4';
+import { WebGLRenderer } from './webgl_renderer.js?v=7';
 
 const MODE_WAKE = 0;
 const MODE_DEEP_SLEEP = 1;
@@ -92,8 +92,8 @@ const OVERLOAD_PATHS = [
 
 const STORY_BEATS = [
   {
-    bridgeNeuro: '🧠 Brain: Nested Spheres',
-    bridgeMl: '🤖 AI: Stacked 8×8 Grids',
+    bridgeNeuro: '🧠 Brain: Two Hemispheres',
+    bridgeMl: '🤖 AI: Multi-Layer Network',
     neuro: {
       step: '1 / 5 · Meet the Map',
       question: 'First: how does this 3D brain learn one memory?',
@@ -107,9 +107,9 @@ const STORY_BEATS = [
     ml: {
       step: '1 / 5 · Meet the Map',
       question: 'First: how does an AI mirror those exact two layers?',
-      body: 'Nodes are weights; <span class="hl-cyan">glowing links</span> are active paths. Modern AI pairs a fast <span class="hl-cyan">Replay Buffer</span> (bottom) with a slow <span class="hl-gold">Base Model</span> (top).',
+      body: 'Nodes are weights; <span class="hl-cyan">glowing links</span> are active paths. Modern AI pairs a fast <span class="hl-cyan">Replay Buffer</span> (left) with a 4-layer <span class="hl-gold">Base Model</span> (right).',
       mazeTitle: '2D States',
-      mazeCaption: '64 states = 64 bottom nodes',
+      mazeCaption: '64 states = 64 left buffer nodes',
       action: 'Morph to Brain 🧠',
       actionTone: 'is-cyan',
       next: 'Next →',

@@ -1459,22 +1459,46 @@ impl SleepSnn {
         let sx = self.pos_x[i];
         let sy = self.pos_y[i];
         let sz = self.pos_z[i];
+
+        // Sculpt Brain silhouette: arched bilateral hippocampus (inner) & two-hemisphere cortex (outer).
+        let (bx, by, bz) = if i < N_HIPP {
+            let nz = sz / R_INNER;
+            (sx * 0.92, sy * 0.72 + 0.18 * (1.0 - nz * nz), sz * 1.12)
+        } else {
+            let nx = sx / R_OUTER;
+            let ny = sy / R_OUTER;
+            let ax = nx.abs();
+            let fissure = if ax < 0.34 { 0.76 + 0.24 * (ax / 0.34) } else { 1.0 + 0.08 * ax };
+            let base_flat = if ny < -0.22 { 0.80 } else { 1.0 };
+            (sx * 0.96 * fissure, sy * 0.84 * base_flat * fissure, sz * 1.18)
+        };
+
         let m = self.layout_mix;
         if m <= 0.0001 {
-            return [sx, sy, sz];
+            return [bx, by, bz];
         }
-        // AI/ML view: two parallel 8x8 tensor planes matching the 2D state grid 1:1.
-        // Bottom plane (y = -0.96) = Experience Replay Buffer; top plane (y = +0.96) = Base Model.
+
+        // AI/ML view: left 8x8 Replay Buffer feeding a 4-layer (4x4 each) deep Base Model on the right.
         let cell = i & 63;
-        let gx = (cell & 7) as f32 - 3.5;
-        let gz = (cell >> 3) as f32 - 3.5;
-        let ax = gx * 0.44;
-        let az = gz * 0.44;
-        let ay = if i < N_HIPP { -0.96 } else { 0.96 };
+        let (ax, ay, az) = if i < N_HIPP {
+            (
+                -1.90,
+                (3.5 - (cell >> 3) as f32) * 0.32,
+                ((cell & 7) as f32 - 3.5) * 0.32,
+            )
+        } else {
+            let layer_idx = (cell >> 4) as f32;
+            let local = cell & 15;
+            (
+                -0.55 + layer_idx * 0.82,
+                (1.5 - (local >> 2) as f32) * 0.56,
+                ((local & 3) as f32 - 1.5) * 0.56,
+            )
+        };
         [
-            sx + (ax - sx) * m,
-            sy + (ay - sy) * m,
-            sz + (az - sz) * m,
+            bx + (ax - bx) * m,
+            by + (ay - by) * m,
+            bz + (az - bz) * m,
         ]
     }
 
