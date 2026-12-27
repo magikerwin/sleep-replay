@@ -10,6 +10,7 @@
 //   3. Half-res Bloom pass B: 9-tap vertical Gaussian blur
 //   4. Composite pass: scene + additive bloom with smooth ACES-inspired highlight rolloff
 
+const MODE_WAKE = 0;
 const MODE_DEEP_SLEEP = 1;
 const MODE_RECALL = 2;
 
@@ -237,11 +238,11 @@ function buildNeuralNetLines() {
     upper.push(lx, -lPad, lPad, lx, -lPad, -lPad);
   }
 
-  // 4 subtle horizontal violet bus rails linking buffer -> L1 -> L2 -> L3 -> L4.
+  // 4 subtle horizontal violet bus rails enclosing only the 4-layer MLP (L1 -> L2 -> L3 -> L4),
+  // visually detaching the left external Replay Buffer slab across a clean gap.
   const xEnd = -0.55 + 3 * 0.82;
   const corners = [[-lPad, -lPad], [lPad, -lPad], [lPad, lPad], [-lPad, lPad]];
   for (const [cy, cz] of corners) {
-    pillars.push(bx, cy, cz, -0.55, cy, cz);
     pillars.push(-0.55, cy, cz, xEnd, cy, cz);
   }
   return {
@@ -669,6 +670,20 @@ export class WebGLRenderer {
     // 1. Pack neuron buffer (keep Replay Buffer intact; drive L1..L4 flashes from cascade).
     const nBuf = this._mlpNeuronBuf;
     nBuf.set(neuronView.subarray(0, 128 * 8));
+    // Show Wake overload clutter as tinted crimson buffer slots instead of illegal lateral wires.
+    if (mode === MODE_WAKE && telem[4] > 15) {
+      const targetClutter = Math.min(64, Math.round((telem[4] / 100) * 32));
+      let tinted = 0;
+      for (let i = 0; i < 64 && tinted < targetClutter; i++) {
+        const c = (i * 29 + 7) & 63;
+        const off = c * 8;
+        if (nBuf[off + 4] < 0.25) {
+          nBuf[off + 4] = 0.36;
+          nBuf[off + 6] = 4; // Crimson clutter tint
+          tinted++;
+        }
+      }
+    }
     for (let j = 0; j < 64; j++) {
       const off = (64 + j) * 8;
       const fl = this._mlpNodeFlash[j];
@@ -677,7 +692,7 @@ export class WebGLRenderer {
       nBuf[off + 7] = 0.050 * (1.0 + 1.25 * fl);
     }
 
-    // 2. Pack line buffer: ONLY intra-buffer lines + adjacent-layer MLP edges (zero layer-skipping lines!).
+    // 2. Pack line buffer: ONLY Buffer->L1 distillation links + adjacent-layer MLP edges (zero lateral/skip lines).
     const lBuf = this._mlpLineBuf;
     let lv = 0;
     const maxLineVerts = 2048 * 2;
@@ -696,14 +711,6 @@ export class WebGLRenderer {
       lv += 2;
     };
 
-    for (let k = 0; k + 1 < synVertCount; k += 2) {
-      const o0 = k * 7;
-      const o1 = (k + 1) * 7;
-      if (synView[o0] < -1.5 && synView[o1] < -1.5 && lv + 2 <= maxLineVerts) {
-        lBuf.set(synView.subarray(o0, o1 + 7), lv * 7);
-        lv += 2;
-      }
-    }
     // Active Buffer -> L1 violet distillation links.
     const violet = MLP_HUE_RGB[1];
     const gold = MLP_HUE_RGB[3];
@@ -723,16 +730,9 @@ export class WebGLRenderer {
       pushSeg(pre, post, gold, a * 0.72, a);
     }
 
-    // 3. Pack pulse buffer: ONLY intra-buffer pulses + active layer-by-layer MLP packets.
+    // 3. Pack pulse buffer: ONLY active left-to-right layer-by-layer MLP packets (no intra-buffer pulses).
     const pBuf = this._mlpPulseBuf;
     let pc = 0;
-    for (let p = 0; p < pulseCount && pc < 512; p++) {
-      const off = p * 8;
-      if (pulseView[off] < -1.5) {
-        pBuf.set(pulseView.subarray(off, off + 8), pc * 8);
-        pc++;
-      }
-    }
     for (let i = 0; i < this._mlpPackets.length && pc < 512; i++) {
       const p = this._mlpPackets[i];
       const b0 = p.from * 8;

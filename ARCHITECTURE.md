@@ -41,6 +41,19 @@ The network contains `N = 128` Leaky Integrate-and-Fire neurons arranged on two 
 
 To ensure adjacent maze cells remain spatial neighbors on the 3D sphere, the 64 Fibonacci points (`y = 1 - 2(k + 0.5)/64`, `theta = golden_angle * k`) are sorted descending by latitude `y` into 8 bands of 8 nodes, then ascending by azimuth `atan2(z, x)` within each band. Fixed topographic cross-layer projections connect `i -> 64 + i` (`w_init = 0.36`, `SYN_CROSS_LAYER`).
 
+### Brain vs. AI Architecture Mapping
+
+In **AI / ML** mode, the renderer deliberately breaks the concentric cage into a detached `8x8` **Experience Replay Buffer** on the left and a **strictly feed-forward 4-layer MLP** (`L1 -> L2 -> L3 -> L4`) on the right — zero same-layer lateral wires or lateral pulses appear inside the blue buffer.
+
+| Component | Neuroscience View (Brain) | AI / ML View (Modern Stack) | Wiring Rule |
+| :--- | :--- | :--- | :--- |
+| Fast Memory | Hippocampus (CA3 inner core) | External Replay Buffer (passive `8x8` store) | Recurrent in Brain · No lateral links in AI |
+| Slow Memory | Neocortex (outer shell) | 4-Layer Feed-Forward MLP (`L1..L4`) | Sparse recurrent cortex · Strictly `L_k -> L_{k+1}` in AI |
+| Sleep Transfer | 10x SWR forward/reverse bursts | Mini-batch replay & distillation (`Buffer -> L1`) | Outward violet projections |
+| Standalone Proof | Cortex-only recall (hippocampus off) | Autoregressive eval (buffer off) | Feed-forward rollout `state_t -> state_{t+1}` |
+
+Biological brains are closer to sparse, **recurrent spiking neural networks** (closer to Hopfield associative loops in CA3 plus predictive feedback in cortex) than to pure feed-forward MLPs. AI mirrors the brain's *two-speed* separation (Complementary Learning Systems) rather than its exact lateral wiring.
+
 ## 3. Emergent Dynamics Equations
 
 ### Leaky Integrate-and-Fire (LIF)

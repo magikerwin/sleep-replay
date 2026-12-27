@@ -1,5 +1,5 @@
 import init, { SleepSnn } from './pkg/sleep_snn.js?v=4';
-import { WebGLRenderer } from './webgl_renderer.js?v=9';
+import { WebGLRenderer } from './webgl_renderer.js?v=10';
 
 const MODE_WAKE = 0;
 const MODE_DEEP_SLEEP = 1;
@@ -92,12 +92,12 @@ const OVERLOAD_PATHS = [
 
 const STORY_BEATS = [
   {
-    bridgeNeuro: '🧠 Brain: Two Hemispheres',
-    bridgeMl: '🤖 AI: Multi-Layer Network',
+    bridgeNeuro: '🧠 Brain: Recurrent SNN',
+    bridgeMl: '🤖 AI: Buffer → 4-Layer MLP',
     neuro: {
       step: 'Meet the Map',
       question: 'First: how does this 3D brain learn one memory?',
-      body: 'Dots are neurons; <span class="hl-cyan">glowing lines</span> strengthen as you walk. Your brain splits memory into two layers: a fast <span class="hl-cyan">blue core</span> and a slow <span class="hl-gold">gold shell</span>.',
+      body: 'Dots are neurons; <span class="hl-cyan">recurrent links</span> wire paths as you walk. Brains split memory into a fast <span class="hl-cyan">blue core</span> and a slow <span class="hl-gold">gold shell</span>.',
       mazeTitle: '2D World',
       mazeCaption: '64 tiles = 64 blue cells',
       action: '',
@@ -107,7 +107,7 @@ const STORY_BEATS = [
     ml: {
       step: 'Meet the Map',
       question: 'First: how does an AI mirror those exact two layers?',
-      body: 'Nodes are weights; <span class="hl-cyan">glowing links</span> are active paths. Modern AI pairs a fast <span class="hl-cyan">Replay Buffer</span> (left) with a 4-layer <span class="hl-gold">Base Model</span> (right).',
+      body: 'Left is a passive <span class="hl-cyan">Replay Buffer</span> (stored states, no lateral links). Right is a feed-forward <span class="hl-gold">4-layer MLP</span> trained left-to-right.',
       mazeTitle: '2D States',
       mazeCaption: '64 states = 64 left buffer nodes',
       action: '',
