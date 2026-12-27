@@ -1,5 +1,5 @@
 import init, { SleepSnn } from './pkg/sleep_snn.js?v=4';
-import { WebGLRenderer } from './webgl_renderer.js?v=8';
+import { WebGLRenderer } from './webgl_renderer.js?v=9';
 
 const MODE_WAKE = 0;
 const MODE_DEEP_SLEEP = 1;
@@ -95,23 +95,23 @@ const STORY_BEATS = [
     bridgeNeuro: '🧠 Brain: Two Hemispheres',
     bridgeMl: '🤖 AI: Multi-Layer Network',
     neuro: {
-      step: '1 / 5 · Meet the Map',
+      step: 'Meet the Map',
       question: 'First: how does this 3D brain learn one memory?',
       body: 'Dots are neurons; <span class="hl-cyan">glowing lines</span> strengthen as you walk. Your brain splits memory into two layers: a fast <span class="hl-cyan">blue core</span> and a slow <span class="hl-gold">gold shell</span>.',
       mazeTitle: '2D World',
       mazeCaption: '64 tiles = 64 blue cells',
-      action: 'Morph to AI 🤖',
-      actionTone: 'is-gold',
+      action: '',
+      actionTone: '',
       next: 'Next →',
     },
     ml: {
-      step: '1 / 5 · Meet the Map',
+      step: 'Meet the Map',
       question: 'First: how does an AI mirror those exact two layers?',
       body: 'Nodes are weights; <span class="hl-cyan">glowing links</span> are active paths. Modern AI pairs a fast <span class="hl-cyan">Replay Buffer</span> (left) with a 4-layer <span class="hl-gold">Base Model</span> (right).',
       mazeTitle: '2D States',
       mazeCaption: '64 states = 64 left buffer nodes',
-      action: 'Morph to Brain 🧠',
-      actionTone: 'is-cyan',
+      action: '',
+      actionTone: '',
       next: 'Next →',
     },
   },
@@ -119,7 +119,7 @@ const STORY_BEATS = [
     bridgeNeuro: '🧠 Cramming Overwrite',
     bridgeMl: '🤖 Catastrophic Forgetting',
     neuro: {
-      step: '2 / 5 · Why Cramming Crashes',
+      step: 'Why Cramming Crashes',
       question: 'Why does pulling an all-nighter erase what you studied earlier?',
       body: 'All memories share the same 64 blue cells. Cramming 4 routes traps <span class="hl-crimson">red noise</span> and overwrites old paths — while slow <span class="hl-gold">gold</span> stays at 0%.',
       mazeTitle: '2D World',
@@ -129,7 +129,7 @@ const STORY_BEATS = [
       next: 'Next →',
     },
     ml: {
-      step: '2 / 5 · Why Online Training Crashes',
+      step: 'Why Online Training Crashes',
       question: 'Why do AI models forget old skills when trained on new data?',
       body: 'All tasks share the same 64 nodes. Training straight on 4 rollouts packs <span class="hl-crimson">clutter</span> and wipes earlier skills — while the slow <span class="hl-gold">Base Model</span> learns 0%.',
       mazeTitle: '2D States',
@@ -143,7 +143,7 @@ const STORY_BEATS = [
     bridgeNeuro: '🧠 10x Sleep Replay (SWR)',
     bridgeMl: '🤖 Experience Replay & Distillation',
     neuro: {
-      step: '3 / 5 · Offline Replay',
+      step: 'Offline Replay',
       question: 'How do you train slow memory without repeating the day?',
       body: 'Go quiet. The inner <span class="hl-cyan">fast core</span> self-replays today\'s path at 10x speed, sending <span class="hl-violet">violet pulses</span> outward so the slow <span class="hl-gold">outer shell</span> learns in dozens of tiny, safe steps.',
       mazeTitle: '2D World',
@@ -153,7 +153,7 @@ const STORY_BEATS = [
       next: 'Next →',
     },
     ml: {
-      step: '3 / 5 · Offline Replay',
+      step: 'Offline Replay',
       question: 'How do you train the base model without re-collecting data?',
       body: 'Pause live input. The <span class="hl-cyan">Replay Buffer</span> re-runs old steps at 10x speed, sending <span class="hl-violet">violet pulses</span> outward so the <span class="hl-gold">Base Model</span> learns smoothly without a destructive jump.',
       mazeTitle: '2D States',
@@ -167,7 +167,7 @@ const STORY_BEATS = [
     bridgeNeuro: '🧠 Synaptic Pruning (SHY)',
     bridgeMl: '🤖 Weight Decay & Pruning',
     neuro: {
-      step: '4 / 5 · Dropping Noise',
+      step: 'Dropping Noise',
       question: "Why doesn't sleep copy all that red noise into memory too?",
       body: 'During sleep, every fast link fades slightly. Real paths <span class="hl-cyan">replay and stay strong</span>, while random <span class="hl-crimson">noise links</span> never repeat and quietly vanish.',
       mazeTitle: '2D World',
@@ -177,7 +177,7 @@ const STORY_BEATS = [
       next: 'Next →',
     },
     ml: {
-      step: '4 / 5 · Dropping Noise',
+      step: 'Dropping Noise',
       question: "Why doesn't replay memorize the random clutter too?",
       body: 'Every link shrinks slightly each pass. Real patterns <span class="hl-cyan">replay and stay strong</span>, while random <span class="hl-crimson">clutter weights</span> shrink to zero and drop away.',
       mazeTitle: '2D States',
@@ -191,7 +191,7 @@ const STORY_BEATS = [
     bridgeNeuro: '🧠 Cortex Recall (core off)',
     bridgeMl: '🤖 Standalone Eval (buffer off)',
     neuro: {
-      step: '5 / 5 · The Proof',
+      step: 'The Proof',
       question: 'Did the slow outer shell truly learn it — without the noise?',
       body: 'Switch the inner <span class="hl-cyan">fast core</span> completely off and spark only the first <span class="hl-gold">outer shell</span> node. It walks all 8 tiles alone — the exact trick both brains and AI rely on.',
       mazeTitle: '2D World',
@@ -201,7 +201,7 @@ const STORY_BEATS = [
       next: 'Open Lab →',
     },
     ml: {
-      step: '5 / 5 · The Proof',
+      step: 'The Proof',
       question: 'Can the base model recall it with the buffer removed?',
       body: 'Disconnect the <span class="hl-cyan">Replay Buffer</span> and trigger only the first <span class="hl-gold">Base Model</span> node. It reproduces all 8 steps cleanly — why AI pairs replay with weight decay.',
       mazeTitle: '2D States',
@@ -280,6 +280,7 @@ async function boot() {
     storyBody: document.getElementById('story-body'),
     bridgeNeuro: document.getElementById('bridge-neuro'),
     bridgeMl: document.getElementById('bridge-ml'),
+    storyStats: document.querySelector('.story-stats'),
     storyStLbl: document.getElementById('story-st-lbl'),
     storyStVal: document.getElementById('story-st-val'),
     storyLtLbl: document.getElementById('story-lt-lbl'),
@@ -961,7 +962,7 @@ async function boot() {
     } else if (ui.dockPanel && getComputedStyle(ui.dockPanel).display !== 'none') {
       bottomPx = Math.max(0, stageRect.bottom - ui.dockPanel.getBoundingClientRect().top);
     }
-    renderer.setSafeInsets(topPx + 6, bottomPx + 6);
+    renderer.setSafeInsets(topPx + 10, bottomPx + 16);
   }
 
   // Keep canvas crisp and 3D framing centered in the unobstructed stage gap.
@@ -1224,16 +1225,17 @@ async function boot() {
     const slowLbl = isMl ? 'Base Model' : 'Slow Shell';
     const noiseLbl = isMl ? 'Clutter' : 'Noise';
 
+    ui.storyStats.classList.toggle('is-key', storyBeat === 0);
     if (storyBeat === 0) {
-      // Visual color key for cold readers before introducing percentages.
-      ui.storyStLbl.textContent = 'Fast (Blue)';
-      ui.storyStVal.textContent = isMl ? 'Buffer' : 'Core';
+      // Compact 1-line color key for cold readers before introducing percentages.
+      ui.storyStLbl.textContent = 'Blue';
+      ui.storyStVal.textContent = isMl ? 'Buffer' : 'Fast Core';
       ui.storyStVal.className = 'story-stat-v color-cyan';
-      ui.storyLtLbl.textContent = 'Transfer';
-      ui.storyLtVal.textContent = 'Violet';
+      ui.storyLtLbl.textContent = 'Violet';
+      ui.storyLtVal.textContent = 'Transfer';
       ui.storyLtVal.className = 'story-stat-v color-violet';
-      ui.storyNoiseLbl.textContent = 'Slow (Gold)';
-      ui.storyNoiseVal.textContent = isMl ? 'Model' : 'Shell';
+      ui.storyNoiseLbl.textContent = 'Gold';
+      ui.storyNoiseVal.textContent = isMl ? 'Model' : 'Slow Shell';
       ui.storyNoiseVal.className = 'story-stat-v color-gold';
     } else if (storyBeat === 2) {
       ui.storyStLbl.textContent = slowLbl;

@@ -1092,7 +1092,7 @@ export class WebGLRenderer {
 
     const fovRad = (46 * Math.PI) / 180;
     const tanHalfY = Math.tan(fovRad * 0.5);
-    const spherePadRadius = 2.55;
+    const spherePadRadius = 2.72;
     const tanHalfSafeY = tanHalfY * Math.max(0.24, visibleH / cssH);
     const sinHalfSafeY = tanHalfSafeY / Math.hypot(1.0, tanHalfSafeY);
     const tanHalfW = tanHalfY * Math.max(0.35, aspect);
