@@ -89,6 +89,104 @@ const OVERLOAD_PATHS = [
   [59, 51, 43, 35, 27, 19, 11, 3],
 ];
 
+const STORY_BEATS = [
+  {
+    showMaze: true,
+    neuro: {
+      step: '1 / 5 · Fast Memory',
+      question: "Why can't you keep a memory forever just by seeing it once?",
+      body: 'Walking the maze writes a fast trace into the inner <span class="hl-cyan">Hippocampus (RAM)</span> alongside weak <span class="hl-crimson">daytime noise</span>. The outer <span class="hl-gold">Neocortex (SSD)</span> has learned nothing yet.',
+      action: 'Try Recall Now',
+      actionTone: 'is-gold',
+      next: 'Next →',
+    },
+    ml: {
+      step: '1 / 5 · Online Buffer',
+      question: 'Why does online learning not generalize from one quick pass?',
+      body: 'A single rollout pushes a fast trace into the inner <span class="hl-cyan">Experience Replay Buffer</span> plus random <span class="hl-crimson">clutter</span>. The outer <span class="hl-gold">Slow-Weight Backbone</span> is still untouched at 0%.',
+      action: 'Test Backbone Eval',
+      actionTone: 'is-gold',
+      next: 'Next →',
+    },
+  },
+  {
+    showMaze: true,
+    neuro: {
+      step: '2 / 5 · All-Nighter Overload',
+      question: 'What happens if you keep cramming without sleeping?',
+      body: 'Four overlapping paths flood the inner <span class="hl-cyan">Hippocampus</span> without consolidation, tangling into a dense <span class="hl-crimson">crimson noise web</span>. Old hubs overwrite each other while <span class="hl-gold">Neocortex</span> stays near 0%.',
+      action: 'Replay Cramming',
+      actionTone: '',
+      next: 'Next →',
+    },
+    ml: {
+      step: '2 / 5 · Catastrophic Forgetting',
+      question: 'What happens if you fit new data continuously without consolidation?',
+      body: 'Four overlapping rollouts saturate the <span class="hl-cyan">Replay Buffer</span> with <span class="hl-crimson">gradient interference</span>. Hub competition destabilizes early traces while the <span class="hl-gold">Backbone</span> learns nothing.',
+      action: 'Replay Overload',
+      actionTone: '',
+      next: 'Next →',
+    },
+  },
+  {
+    showMaze: false,
+    neuro: {
+      step: '3 / 5 · 10x Sleep Replay (SWR)',
+      question: 'How does sleep move a memory from fast RAM to permanent storage?',
+      body: 'During Deep Sleep, 10x <span class="hl-cyan">forward</span> and <span class="hl-magenta">reverse ripples</span> spontaneously replay the path. Forward bursts fire <span class="hl-violet">violet projections</span> outward, slowly wiring <span class="hl-gold">Neocortex (SSD)</span>.',
+      action: 'Boost Speed (2x)',
+      actionTone: 'is-cyan',
+      next: 'Next →',
+    },
+    ml: {
+      step: '3 / 5 · Offline Knowledge Distillation',
+      question: 'How does offline replay transfer fast traces into stable weights?',
+      body: 'At 10x speed, <span class="hl-cyan">forward</span> and <span class="hl-magenta">reverse TD</span> bursts sample the buffer autonomously. Forward waves send <span class="hl-violet">distillation pulses</span> outward to train the <span class="hl-gold">Slow-Weight Backbone</span>.',
+      action: 'Boost Speed (2x)',
+      actionTone: 'is-cyan',
+      next: 'Next →',
+    },
+  },
+  {
+    showMaze: false,
+    neuro: {
+      step: '4 / 5 · Synaptic Pruning (SHY)',
+      question: "Why doesn't sleep memorize all the random daytime noise too?",
+      body: 'Global downscaling weakens every synapse during sleep. Replayed pathways stay protected while unused <span class="hl-crimson">noise links</span> fade and are removed in real time.',
+      action: 'Test Fragmented Sleep',
+      actionTone: '',
+      next: 'Next →',
+    },
+    ml: {
+      step: '4 / 5 · L2 Weight Decay & Pruning',
+      question: 'Why does weight decay clean up noise instead of erasing the signal?',
+      body: 'Global multiplicative decay shrinks all fast weights every step. Repeatedly distilled trajectories survive while unused <span class="hl-crimson">clutter weights</span> drop below threshold and prune away.',
+      action: 'Test Noisy Distillation',
+      actionTone: '',
+      next: 'Next →',
+    },
+  },
+  {
+    showMaze: true,
+    neuro: {
+      step: '5 / 5 · Cortex-Only Recall',
+      question: 'Did the outer shell actually learn the memory?',
+      body: 'The inner <span class="hl-cyan">Hippocampus</span> is now completely silenced. Only the outer <span class="hl-gold">Neocortex</span> start node is triggered — watch the <span class="hl-gold">dashed golden path</span> prove consolidation.',
+      action: 'Replay Golden Recall',
+      actionTone: 'is-gold',
+      next: 'Open Lab Sandbox →',
+    },
+    ml: {
+      step: '5 / 5 · Backbone Evaluation',
+      question: 'Can the slow backbone reproduce the trajectory alone?',
+      body: 'The <span class="hl-cyan">Replay Buffer</span> is disconnected. Only the <span class="hl-gold">Slow-Weight Backbone</span> start node fires — watch the <span class="hl-gold">dashed golden rollout</span> confirm distillation.',
+      action: 'Replay Backbone Eval',
+      actionTone: 'is-gold',
+      next: 'Open Lab Sandbox →',
+    },
+  },
+];
+
 function bresenhamCells(c0, c1) {
   let x0 = c0 % GRID_DIM;
   let y0 = Math.floor(c0 / GRID_DIM);
@@ -137,6 +235,22 @@ async function boot() {
     btnDomain: document.getElementById('btn-domain-toggle'),
     domainOpts: document.querySelectorAll('.domain-opt'),
     btnShorts: document.getElementById('btn-shorts-toggle'),
+    viewStory: document.getElementById('view-story'),
+    viewLab: document.getElementById('view-lab'),
+
+    storyStepLabel: document.getElementById('story-step-label'),
+    storyDots: document.querySelectorAll('.story-dot'),
+    storyQuestion: document.getElementById('story-question'),
+    storyBody: document.getElementById('story-body'),
+    storyStLbl: document.getElementById('story-st-lbl'),
+    storyStVal: document.getElementById('story-st-val'),
+    storyLtLbl: document.getElementById('story-lt-lbl'),
+    storyLtVal: document.getElementById('story-lt-val'),
+    storyNoiseLbl: document.getElementById('story-noise-lbl'),
+    storyNoiseVal: document.getElementById('story-noise-val'),
+    storyPrev: document.getElementById('story-prev'),
+    storyAction: document.getElementById('story-action'),
+    storyNext: document.getElementById('story-next'),
 
     mazeTitle: document.getElementById('maze-title'),
     mazeRecallStatus: document.getElementById('maze-recall-status'),
@@ -202,6 +316,8 @@ async function boot() {
 
   // App state.
   let domain = 'neuro'; // 'neuro' | 'ml'
+  let currentView = 'story'; // 'story' | 'lab'
+  let storyBeat = 0;
   let speedMult = 1.0;
   let primaryPath = [];
   let extraPaths = [];
@@ -220,12 +336,48 @@ async function boot() {
     presetTimers.push(id);
   }
 
+  function renderStoryCopy() {
+    const beat = STORY_BEATS[storyBeat];
+    const copy = beat[domain];
+    const d = DOMAIN_LABELS[domain];
+    document.body.classList.toggle('story-show-maze', beat.showMaze);
+
+    ui.storyStepLabel.textContent = copy.step;
+    ui.storyQuestion.textContent = copy.question;
+    ui.storyBody.innerHTML = copy.body;
+    ui.storyStLbl.textContent = d.shortTerm;
+    ui.storyLtLbl.textContent = d.longTerm;
+    ui.storyNoiseLbl.textContent = domain === 'ml' ? 'Clutter Weights' : 'Noise Clutter';
+
+    ui.storyDots.forEach((dot, idx) => {
+      dot.classList.toggle('active', idx === storyBeat);
+    });
+
+    ui.storyPrev.disabled = storyBeat === 0;
+    ui.storyNext.textContent = copy.next;
+
+    // Update dynamic contrast action button label for live-toggled beats.
+    if (storyBeat === 2) {
+      ui.storyAction.textContent = speedMult >= 1.8 ? 'Normal Speed (1x)' : copy.action;
+    } else if (storyBeat === 3 && sim.noise_disruption()) {
+      ui.storyAction.textContent = domain === 'ml' ? 'Restore Clean Distill' : 'Restore Clean Sleep';
+    } else {
+      ui.storyAction.textContent = copy.action;
+    }
+    ui.storyAction.className = copy.actionTone
+      ? `story-contrast-btn ${copy.actionTone}`
+      : 'story-contrast-btn';
+    ui.storyAction.hidden = !copy.action;
+  }
+
   function applyDomainLabels() {
     const d = DOMAIN_LABELS[domain];
     const isMl = domain === 'ml';
     ui.btnDomain.setAttribute('aria-pressed', String(isMl));
     ui.domainOpts.forEach((el) => {
-      el.classList.toggle('active', el.dataset.domain === domain);
+      const isNeuroOpt = el.dataset.domain === 'neuro';
+      el.classList.toggle('is-active-neuro', !isMl && isNeuroOpt);
+      el.classList.toggle('is-active-ml', isMl && !isNeuroOpt);
     });
 
     ui.appSubtitle.textContent = d.subtitle;
@@ -254,6 +406,7 @@ async function boot() {
     ui.modeSleep.textContent = d.modeSleep;
     ui.modeRecall.textContent = d.modeRecall;
     ui.lblNoiseToggle.textContent = d.noiseToggle;
+    renderStoryCopy();
     syncModeIndicators();
   }
 
@@ -401,7 +554,175 @@ async function boot() {
     stepLearn();
   }
 
+  // --- Story | Lab View & 5-Beat Guided Orchestration ---
+  function encodeCleanPathSync(noiseBurst = 3) {
+    hardReset();
+    primaryPath = [...CLEAN_DEMO_PATH];
+    for (const cell of primaryPath) {
+      sim.explore_cell(cell, noiseBurst);
+    }
+    syncModeIndicators();
+  }
+
+  function animateCleanPathToWake(noiseBurst = 3, onDone = null) {
+    hardReset();
+    const path = CLEAN_DEMO_PATH;
+    let idx = 0;
+    const tick = () => {
+      if (idx < path.length) {
+        const cell = path[idx++];
+        primaryPath.push(cell);
+        sim.explore_cell(cell, noiseBurst);
+        syncModeIndicators();
+        schedule(tick, 95);
+      } else if (onDone) {
+        onDone();
+      }
+    };
+    tick();
+  }
+
+  function setView(view) {
+    currentView = view === 'lab' ? 'lab' : 'story';
+    const isStory = currentView === 'story';
+    document.body.classList.toggle('view-story', isStory);
+    document.body.classList.toggle('view-lab', !isStory);
+
+    ui.viewStory.classList.toggle('active', isStory);
+    ui.viewLab.classList.toggle('active', !isStory);
+    ui.viewStory.setAttribute('aria-selected', String(isStory));
+    ui.viewLab.setAttribute('aria-selected', String(!isStory));
+
+    if (isStory && document.body.classList.contains('shorts-mode')) {
+      document.body.classList.remove('shorts-mode');
+      ui.btnShorts.setAttribute('aria-pressed', 'false');
+      ui.btnShorts.textContent = '📱 9:16 Shorts Mode';
+    }
+    cancelPresets();
+    if (isStory) {
+      renderStoryCopy();
+    }
+    requestAnimationFrame(() => renderer.resize());
+  }
+
+  function goToBeat(idx) {
+    const clamped = Math.max(0, Math.min(STORY_BEATS.length - 1, idx));
+    storyBeat = clamped;
+    cancelPresets();
+    renderStoryCopy();
+
+    if (clamped === 0) {
+      // Beat 1: Fast wake trace in Hippocampus; Neocortex untouched.
+      speedMult = 1.0;
+      ui.speedSlider.value = '1.0';
+      ui.speedValue.textContent = '1.0x';
+      animateCleanPathToWake(3);
+    } else if (clamped === 1) {
+      // Beat 2: All-Nighter Overload / Catastrophic Forgetting (4 overlapping paths).
+      speedMult = 1.0;
+      runAllNighterPreset();
+    } else if (clamped === 2) {
+      // Beat 3: Clean 10x Sleep Replay (SWR) / Offline Knowledge Distillation.
+      speedMult = 1.0;
+      ui.speedSlider.value = '1.0';
+      ui.speedValue.textContent = '1.0x';
+      encodeCleanPathSync(3);
+      sim.set_noise_disruption(false);
+      sim.set_mode(MODE_DEEP_SLEEP);
+      renderStoryCopy();
+      syncModeIndicators();
+    } else if (clamped === 3) {
+      // Beat 4: Synaptic Pruning (SHY) with extra daytime clutter.
+      speedMult = 1.0;
+      encodeCleanPathSync(5);
+      sim.set_noise_disruption(false);
+      sim.set_mode(MODE_DEEP_SLEEP);
+      renderStoryCopy();
+      syncModeIndicators();
+    } else if (clamped === 4) {
+      // Beat 5: Proof — Cortex-Only Recall after real consolidation.
+      speedMult = 1.0;
+      const t = new Float32Array(wasmMemory.buffer, sim.telemetry_ptr(), sim.telemetry_len());
+      if (primaryPath.length !== CLEAN_DEMO_PATH.length || t[1] < 0.7) {
+        encodeCleanPathSync(3);
+        sim.set_noise_disruption(false);
+        sim.set_mode(MODE_DEEP_SLEEP);
+        sim.advance_ms(1800);
+      }
+      sim.start_cortex_recall(primaryPath[0]);
+      renderStoryCopy();
+      syncModeIndicators();
+    }
+    syncHudStats();
+    requestAnimationFrame(() => renderer.resize());
+  }
+
+  function handleStoryAction() {
+    if (storyBeat === 0) {
+      // Try Recall immediately before sleep — proves outer shell hasn't learned yet.
+      sim.start_cortex_recall(primaryPath.length > 0 ? primaryPath[0] : CLEAN_DEMO_PATH[0]);
+      syncModeIndicators();
+    } else if (storyBeat === 1) {
+      runAllNighterPreset();
+    } else if (storyBeat === 2) {
+      speedMult = speedMult >= 1.8 ? 1.0 : 2.0;
+      ui.speedSlider.value = speedMult.toFixed(1);
+      ui.speedValue.textContent = `${speedMult.toFixed(1)}x`;
+      renderStoryCopy();
+    } else if (storyBeat === 3) {
+      const nextNoisy = !sim.noise_disruption();
+      encodeCleanPathSync(5);
+      sim.set_noise_disruption(nextNoisy);
+      sim.set_mode(MODE_DEEP_SLEEP);
+      renderStoryCopy();
+      syncModeIndicators();
+    } else if (storyBeat === 4) {
+      sim.start_cortex_recall(primaryPath.length > 0 ? primaryPath[0] : CLEAN_DEMO_PATH[0]);
+      syncModeIndicators();
+    }
+    syncHudStats();
+  }
+
   // --- Wire UI Events ---
+  ui.viewStory.addEventListener('click', () => {
+    setView('story');
+    goToBeat(storyBeat);
+  });
+
+  ui.viewLab.addEventListener('click', () => {
+    setView('lab');
+  });
+
+  ui.storyPrev.addEventListener('click', () => {
+    if (storyBeat > 0) goToBeat(storyBeat - 1);
+  });
+
+  ui.storyNext.addEventListener('click', () => {
+    if (storyBeat < STORY_BEATS.length - 1) {
+      goToBeat(storyBeat + 1);
+    } else {
+      setView('lab');
+    }
+  });
+
+  ui.storyAction.addEventListener('click', handleStoryAction);
+
+  ui.storyDots.forEach((dot) => {
+    dot.addEventListener('click', () => {
+      const idx = parseInt(dot.dataset.beat, 10);
+      if (!Number.isNaN(idx)) goToBeat(idx);
+    });
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (currentView !== 'story') return;
+    if (e.key === 'ArrowRight' && storyBeat < STORY_BEATS.length - 1) {
+      goToBeat(storyBeat + 1);
+    } else if (e.key === 'ArrowLeft' && storyBeat > 0) {
+      goToBeat(storyBeat - 1);
+    }
+  });
+
   ui.btnDomain.addEventListener('click', () => {
     domain = domain === 'neuro' ? 'ml' : 'neuro';
     applyDomainLabels();
@@ -671,6 +992,8 @@ async function boot() {
       const rLen = sim.recalled_len();
       const recalled = rLen > 0 ? Array.from(new Uint8Array(wasmMemory.buffer, sim.recalled_ptr(), rLen)) : [];
       return {
+        view: currentView,
+        storyBeat,
         mode: sim.mode(),
         noiseDisruption: sim.noise_disruption(),
         shortTerm: t[0],
@@ -688,7 +1011,50 @@ async function boot() {
       };
     },
     advanceMs: (ms) => sim.advance_ms(ms),
+    setView: (v) => setView(v),
+    goToBeat: (idx) => goToBeat(idx),
   };
+
+  function syncHudStats() {
+    const buffer = wasmMemory.buffer;
+    const t = new Float32Array(buffer, sim.telemetry_ptr(), sim.telemetry_len());
+    const mode = Math.round(t[10]);
+    const stPct = Math.round(t[0] * 100);
+    const ltPct = Math.round(t[1] * 100);
+    const plasticCount = Math.round(t[2]);
+    const noisePct = Math.round(t[4]);
+    const recalledCount = sim.recalled_len();
+
+    ui.valShortTerm.textContent = `${stPct}%`;
+    ui.barShortTerm.style.transform = `scaleX(${t[0].toFixed(3)})`;
+    ui.valLongTerm.textContent = `${ltPct}%`;
+    ui.barLongTerm.style.transform = `scaleX(${t[1].toFixed(3)})`;
+    ui.valSynapses.textContent = `${plasticCount} · ${noisePct}%`;
+    ui.barNoise.style.transform = `scaleX(${Math.min(1, t[4] / 100).toFixed(3)})`;
+
+    ui.storyStVal.textContent = `${stPct}%`;
+    ui.storyLtVal.textContent = `${ltPct}%`;
+    ui.storyNoiseVal.textContent = `${noisePct}%`;
+
+    ui.valFwdCount.textContent = String(Math.round(t[5]));
+    ui.valRevCount.textContent = String(Math.round(t[6]));
+    ui.valPrunedCount.textContent = String(Math.round(t[7]));
+
+    if (mode === MODE_RECALL) {
+      const expectedLen = primaryPath.length || 0;
+      if (expectedLen > 0) {
+        const ok = recalledCount >= expectedLen;
+        ui.mazeRecallStatus.textContent = `${recalledCount}/${expectedLen} ${ok ? 'Consolidated' : 'Partial'}`;
+        ui.mazeRecallStatus.className = ok ? 'status-tag status-gold' : 'status-tag status-crimson';
+      } else {
+        ui.mazeRecallStatus.textContent = `${recalledCount} recalled`;
+        ui.mazeRecallStatus.className = 'status-tag status-gold';
+      }
+    } else if (primaryPath.length > 0 && extraPaths.length === 0) {
+      ui.mazeRecallStatus.textContent = `${primaryPath.length} cells`;
+      ui.mazeRecallStatus.className = 'status-tag status-cyan';
+    }
+  }
 
   // --- Main Zero-Copy 60 FPS Animation Loop ---
   let lastNow = performance.now();
@@ -715,37 +1081,7 @@ async function boot() {
 
     hudTick++;
     if (hudTick % 4 === 0) {
-      const stPct = Math.round(t[0] * 100);
-      const ltPct = Math.round(t[1] * 100);
-      const plasticCount = Math.round(t[2]);
-      const noisePct = Math.round(t[4]);
-
-      ui.valShortTerm.textContent = `${stPct}%`;
-      ui.barShortTerm.style.transform = `scaleX(${t[0].toFixed(3)})`;
-      ui.valLongTerm.textContent = `${ltPct}%`;
-      ui.barLongTerm.style.transform = `scaleX(${t[1].toFixed(3)})`;
-      ui.valSynapses.textContent = `${plasticCount} · ${noisePct}%`;
-      ui.barNoise.style.transform = `scaleX(${Math.min(1, t[4] / 100).toFixed(3)})`;
-
-      ui.valFwdCount.textContent = String(Math.round(t[5]));
-      ui.valRevCount.textContent = String(Math.round(t[6]));
-      ui.valPrunedCount.textContent = String(Math.round(t[7]));
-
-      if (mode === MODE_RECALL) {
-        const expectedLen = primaryPath.length || 0;
-        if (expectedLen > 0) {
-          const ok = recallOverlay.length >= expectedLen;
-          ui.mazeRecallStatus.textContent = `${recallOverlay.length}/${expectedLen} ${ok ? 'Consolidated' : 'Partial'}`;
-          ui.mazeRecallStatus.className = ok ? 'status-tag status-gold' : 'status-tag status-crimson';
-        } else {
-          ui.mazeRecallStatus.textContent = `${recallOverlay.length} recalled`;
-          ui.mazeRecallStatus.className = 'status-tag status-gold';
-        }
-      } else if (primaryPath.length > 0 && extraPaths.length === 0) {
-        ui.mazeRecallStatus.textContent = `${primaryPath.length} cells`;
-        ui.mazeRecallStatus.className = 'status-tag status-cyan';
-      }
-
+      syncHudStats();
       if (hudTick % 16 === 0) {
         ui.fpsReadout.textContent = `${Math.round(smoothedFps)} FPS · WASM SoA`;
       }
@@ -754,8 +1090,10 @@ async function boot() {
     requestAnimationFrame(frame);
   }
 
-  // Launch directly into a live clean demonstration so the first screen comes alive smoothly.
-  runNormalPreset();
+  // Launch directly into Beat 1 of the guided 3b1b Story mode.
+  setView('story');
+  goToBeat(0);
+  syncHudStats();
   requestAnimationFrame(frame);
 }
 
