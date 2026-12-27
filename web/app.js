@@ -82,6 +82,7 @@ const DOMAIN_LABELS = {
 };
 
 const CLEAN_DEMO_PATH = [8, 9, 10, 18, 26, 34, 42, 43];
+const WARMUP_PATH = [10, 18, 26, 34];
 const OVERLOAD_PATHS = [
   [0, 1, 2, 10, 18, 26, 34, 42],
   [7, 15, 14, 22, 21, 29, 37, 45],
@@ -91,26 +92,26 @@ const OVERLOAD_PATHS = [
 
 const STORY_BEATS = [
   {
-    bridgeNeuro: '🧠 Hippocampus / Neocortex',
-    bridgeMl: '🤖 Replay Buffer / Base Model',
+    bridgeNeuro: '🧠 Brain: Nested Spheres',
+    bridgeMl: '🤖 AI: Stacked 8×8 Grids',
     neuro: {
-      step: '1 / 5 · Two Speeds',
-      question: "Why can't one brain learn fast AND remember safely?",
-      body: 'Learning in one walk traps <span class="hl-crimson">random noise</span> too. So the brain splits the job: a fast inner <span class="hl-cyan">core</span> notes today\'s path while the slow outer <span class="hl-gold">shell</span> stays safely at 0%.',
+      step: '1 / 5 · Meet the Map',
+      question: 'First: how does this 3D brain learn one memory?',
+      body: 'Dots are neurons; <span class="hl-cyan">glowing lines</span> strengthen as you walk. Your brain splits memory into two layers: a fast <span class="hl-cyan">blue core</span> and a slow <span class="hl-gold">gold shell</span>.',
       mazeTitle: '2D World',
-      mazeCaption: '64 tiles = 64 inner cyan cells',
-      action: 'Test Recall',
+      mazeCaption: '64 tiles = 64 blue cells',
+      action: 'Morph to AI 🤖',
       actionTone: 'is-gold',
       next: 'Next →',
     },
     ml: {
-      step: '1 / 5 · Two Speeds',
-      question: "Why can't one AI learn fast without wrecking old skills?",
-      body: 'Training hard on one example memorizes <span class="hl-crimson">clutter</span> too. So modern AI splits the job: a fast <span class="hl-cyan">Replay Buffer</span> holds new data while the slow <span class="hl-gold">Base Model</span> stays protected at 0%.',
+      step: '1 / 5 · Meet the Map',
+      question: 'First: how does an AI mirror those exact two layers?',
+      body: 'Nodes are weights; <span class="hl-cyan">glowing links</span> are active paths. Modern AI pairs a fast <span class="hl-cyan">Replay Buffer</span> (bottom) with a slow <span class="hl-gold">Base Model</span> (top).',
       mazeTitle: '2D States',
-      mazeCaption: '64 states = 64 inner buffer nodes',
-      action: 'Test Eval',
-      actionTone: 'is-gold',
+      mazeCaption: '64 states = 64 bottom nodes',
+      action: 'Morph to Brain 🧠',
+      actionTone: 'is-cyan',
       next: 'Next →',
     },
   },
@@ -118,23 +119,23 @@ const STORY_BEATS = [
     bridgeNeuro: '🧠 Cramming Overwrite',
     bridgeMl: '🤖 Catastrophic Forgetting',
     neuro: {
-      step: '2 / 5 · Overload',
-      question: 'Why not just keep everything in fast memory forever?',
-      body: 'Every route shares the same 64 cells. Cramming 4 crossing paths causes <span class="hl-crimson">collisions</span> — newer memories push down and erase the older ones.',
+      step: '2 / 5 · Why Cramming Crashes',
+      question: 'Why does pulling an all-nighter erase what you studied earlier?',
+      body: 'All memories share the same 64 blue cells. Cramming 4 routes traps <span class="hl-crimson">red noise</span> and overwrites old paths — while slow <span class="hl-gold">gold</span> stays at 0%.',
       mazeTitle: '2D World',
       mazeCaption: '4 crossing routes → hub clash',
-      action: 'Replay Overload',
-      actionTone: '',
+      action: 'Test Recall',
+      actionTone: 'is-gold',
       next: 'Next →',
     },
     ml: {
-      step: '2 / 5 · Overload',
-      question: 'Why not just keep training online on every new example?',
-      body: 'All tasks share the same 64 nodes. Training straight on 4 crossing examples causes <span class="hl-crimson">collisions</span> — new updates wipe out earlier skills.',
+      step: '2 / 5 · Why Online Training Crashes',
+      question: 'Why do AI models forget old skills when trained on new data?',
+      body: 'All tasks share the same 64 nodes. Training straight on 4 rollouts packs <span class="hl-crimson">clutter</span> and wipes earlier skills — while the slow <span class="hl-gold">Base Model</span> learns 0%.',
       mazeTitle: '2D States',
       mazeCaption: '4 crossing rollouts → clash',
-      action: 'Replay Overload',
-      actionTone: '',
+      action: 'Test Eval',
+      actionTone: 'is-gold',
       next: 'Next →',
     },
   },
@@ -384,8 +385,8 @@ async function boot() {
       ui.storyMazeCaption.textContent = domain === 'ml'
         ? 'Static shreds batch replay!'
         : 'Crimson static shreds replay!';
-    } else if (storyBeat === 0 && sim.mode() === MODE_RECALL) {
-      ui.storyMazeCaption.textContent = `Cortex recall stalled: ${sim.recalled_len()}/${primaryPath.length || CLEAN_DEMO_PATH.length}`;
+    } else if (storyBeat === 1 && sim.mode() === MODE_RECALL) {
+      ui.storyMazeCaption.textContent = `Cortex recall stalled: ${sim.recalled_len()}/${primaryPath.length || OVERLOAD_PATHS[0].length}`;
     } else {
       ui.storyMazeCaption.textContent = copy.mazeCaption;
     }
@@ -621,6 +622,29 @@ async function boot() {
     syncModeIndicators();
   }
 
+  function animateWarmupPath() {
+    hardReset();
+    const path = WARMUP_PATH;
+    let idx = 0;
+    const tick = () => {
+      if (idx < path.length) {
+        const cell = path[idx++];
+        activeWalkCell = cell;
+        primaryPath.push(cell);
+        // Zero daytime noise on Beat 1 so cold readers see a calm, clean map first.
+        sim.explore_cell(cell, 0);
+        syncModeIndicators();
+        syncHudStats();
+        schedule(tick, 180);
+      } else {
+        activeWalkCell = -1;
+        renderStoryCopy();
+        syncHudStats();
+      }
+    };
+    tick();
+  }
+
   function animateCleanPathToWake(noiseBurst = 3, onDone = null) {
     hardReset();
     const path = CLEAN_DEMO_PATH;
@@ -677,11 +701,11 @@ async function boot() {
     renderStoryCopy();
 
     if (clamped === 0) {
-      // Beat 1: Fast wake trace in Hippocampus; Neocortex untouched.
+      // Beat 1: Clean, noise-free orientation walk so cold readers learn the map first.
       speedMult = 1.0;
       ui.speedSlider.value = '1.0';
       ui.speedValue.textContent = '1.0x';
-      animateCleanPathToWake(3);
+      animateWarmupPath();
     } else if (clamped === 1) {
       // Beat 2: All-Nighter Overload / Catastrophic Forgetting (4 overlapping paths).
       speedMult = 1.0;
@@ -728,11 +752,13 @@ async function boot() {
 
   function handleStoryAction() {
     if (storyBeat === 0) {
-      // Try Recall immediately before sleep — proves outer shell hasn't learned yet.
-      sim.start_cortex_recall(primaryPath.length > 0 ? primaryPath[0] : CLEAN_DEMO_PATH[0]);
-      syncModeIndicators();
+      // Let cold readers immediately morph Brain spheres <-> AI 8x8 tensor stack.
+      domain = domain === 'neuro' ? 'ml' : 'neuro';
+      applyDomainLabels();
     } else if (storyBeat === 1) {
-      runAllNighterPreset();
+      // Try Recall immediately after cramming — proves slow gold still stalls without sleep.
+      sim.start_cortex_recall(primaryPath.length > 0 ? primaryPath[0] : OVERLOAD_PATHS[0][0]);
+      syncModeIndicators();
     } else if (storyBeat === 2) {
       speedMult = speedMult >= 1.8 ? 0.6 : 2.0;
       ui.speedSlider.value = speedMult.toFixed(1);
@@ -1192,7 +1218,18 @@ async function boot() {
     const slowLbl = isMl ? 'Base Model' : 'Slow Shell';
     const noiseLbl = isMl ? 'Clutter' : 'Noise';
 
-    if (storyBeat === 2) {
+    if (storyBeat === 0) {
+      // Visual color key for cold readers before introducing percentages.
+      ui.storyStLbl.textContent = 'Fast (Blue)';
+      ui.storyStVal.textContent = isMl ? 'Buffer' : 'Core';
+      ui.storyStVal.className = 'story-stat-v color-cyan';
+      ui.storyLtLbl.textContent = 'Transfer';
+      ui.storyLtVal.textContent = 'Violet';
+      ui.storyLtVal.className = 'story-stat-v color-violet';
+      ui.storyNoiseLbl.textContent = 'Slow (Gold)';
+      ui.storyNoiseVal.textContent = isMl ? 'Model' : 'Shell';
+      ui.storyNoiseVal.className = 'story-stat-v color-gold';
+    } else if (storyBeat === 2) {
       ui.storyStLbl.textContent = slowLbl;
       ui.storyStVal.textContent = `${ltPct}%`;
       ui.storyStVal.className = 'story-stat-v num color-gold';
@@ -1254,8 +1291,8 @@ async function boot() {
         ui.storyMazeBadge.textContent = `${recalledCount} recalled`;
         ui.storyMazeBadge.className = 'status-tag status-gold';
       }
-      if (storyBeat === 0 && currentView === 'story') {
-        ui.storyMazeCaption.textContent = `Cortex recall stalled: ${recalledCount}/${primaryPath.length || CLEAN_DEMO_PATH.length}`;
+      if (storyBeat === 1 && currentView === 'story') {
+        ui.storyMazeCaption.textContent = `Cortex recall stalled: ${recalledCount}/${primaryPath.length || OVERLOAD_PATHS[0].length}`;
       }
     } else if (extraPaths.length > 0) {
       ui.mazeRecallStatus.textContent = 'Overloaded';
@@ -1273,9 +1310,15 @@ async function boot() {
     } else if (primaryPath.length > 0) {
       ui.mazeRecallStatus.textContent = `${primaryPath.length} cells`;
       ui.mazeRecallStatus.className = 'status-tag status-cyan';
-      ui.storyMazeBadge.textContent = activeWalkCell >= 0
-        ? `Step ${primaryPath.length}/${CLEAN_DEMO_PATH.length}`
-        : `${primaryPath.length} tiles`;
+      if (storyBeat === 0 && currentView === 'story') {
+        ui.storyMazeBadge.textContent = activeWalkCell >= 0
+          ? `Step ${primaryPath.length}/${WARMUP_PATH.length}`
+          : 'Clean Map';
+      } else {
+        ui.storyMazeBadge.textContent = activeWalkCell >= 0
+          ? `Step ${primaryPath.length}/${CLEAN_DEMO_PATH.length}`
+          : `${primaryPath.length} tiles`;
+      }
       ui.storyMazeBadge.className = 'status-tag status-cyan';
     }
   }
