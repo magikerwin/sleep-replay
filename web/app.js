@@ -1,5 +1,5 @@
 import init, { SleepSnn } from './pkg/sleep_snn.js?v=4';
-import { WebGLRenderer } from './webgl_renderer.js?v=10';
+import { WebGLRenderer } from './webgl_renderer.js?v=11';
 
 const MODE_WAKE = 0;
 const MODE_DEEP_SLEEP = 1;

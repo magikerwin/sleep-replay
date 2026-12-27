@@ -208,30 +208,20 @@ function buildNeuralNetLines() {
   const upper = [];
   const pillars = [];
 
-  // Left vertical 8x8 Replay Buffer plane at x = -1.90.
+  // Left vertical 8x8 Replay Buffer outer frame at x = -1.90 (no intra-layer lines).
   const bx = -1.90;
   const bHalf = 3.5 * 0.32;
   const bPad = bHalf + 0.14;
-  for (let i = 0; i < 8; i++) {
-    const c = (i - 3.5) * 0.32;
-    lower.push(bx, -bHalf, c, bx, bHalf, c);
-    lower.push(bx, c, -bHalf, bx, c, bHalf);
-  }
   lower.push(bx, -bPad, -bPad, bx, bPad, -bPad);
   lower.push(bx, bPad, -bPad, bx, bPad, bPad);
   lower.push(bx, bPad, bPad, bx, -bPad, bPad);
   lower.push(bx, -bPad, bPad, bx, -bPad, -bPad);
 
-  // 4 vertical 4x4 Base Model layers at x = -0.55, 0.27, 1.09, 1.91.
+  // 4 vertical 4x4 Base Model outer frames at x = -0.55, 0.27, 1.09, 1.91 (no intra-layer lines).
   const lHalf = 1.5 * 0.56;
   const lPad = lHalf + 0.16;
   for (let l = 0; l < 4; l++) {
     const lx = -0.55 + l * 0.82;
-    for (let i = 0; i < 4; i++) {
-      const c = (i - 1.5) * 0.56;
-      upper.push(lx, -lHalf, c, lx, lHalf, c);
-      upper.push(lx, c, -lHalf, lx, c, lHalf);
-    }
     upper.push(lx, -lPad, -lPad, lx, lPad, -lPad);
     upper.push(lx, lPad, -lPad, lx, lPad, lPad);
     upper.push(lx, lPad, lPad, lx, -lPad, lPad);
@@ -616,17 +606,21 @@ export class WebGLRenderer {
       this._mlpEvalCooldown -= dt;
       if (this._mlpPrevMode !== MODE_RECALL || this._mlpEvalCooldown <= 0) {
         this._mlpEvalCooldown = 1.35;
-        const inputs = [64, 69, 74, 79];
-        for (const inp of inputs) {
-          const j = inp - 64;
-          this._mlpNodeFlash[j] = 1.0;
-          this._mlpNodeHue[j] = 3;
-          // Only propagate beyond L1 if the Base Model actually consolidated during Sleep.
-          if (ltStrength > 0.30) {
+        if (ltStrength > 0.30) {
+          const inputs = [65, 70, 76, 79];
+          for (const inp of inputs) {
+            const j = inp - 64;
+            this._mlpNodeFlash[j] = 1.0;
+            this._mlpNodeHue[j] = 3;
             const n = j & 15;
             spawnPacket(inp, 80 + ((n + 1) & 15), 1, 3);
             spawnPacket(inp, 80 + ((n + 5) & 15), 1, 3);
           }
+        } else {
+          // Untrained eval: single input enters L1 and stalls (no fake diagonal firing inside L1).
+          const j = 69 - 64;
+          this._mlpNodeFlash[j] = 1.0;
+          this._mlpNodeHue[j] = 4;
         }
       }
     }
@@ -1193,11 +1187,11 @@ export class WebGLRenderer {
 
     if (aiAlpha > 0.01) {
       gl.bindVertexArray(this.tensorLow.vao);
-      gl.uniform4f(this.locWire.uColor, 0.22, 0.78, 0.98, (isRecall ? 0.08 : 0.24) * aiAlpha);
+      gl.uniform4f(this.locWire.uColor, 0.22, 0.78, 0.98, (isRecall ? 0.08 : 0.20) * aiAlpha);
       gl.drawArrays(gl.LINES, 0, this.tensorLow.count);
 
       gl.bindVertexArray(this.tensorHigh.vao);
-      gl.uniform4f(this.locWire.uColor, 0.98, 0.75, 0.14, (isRecall ? 0.30 : 0.22) * aiAlpha);
+      gl.uniform4f(this.locWire.uColor, 0.98, 0.75, 0.14, (isRecall ? 0.22 : 0.18) * aiAlpha);
       gl.drawArrays(gl.LINES, 0, this.tensorHigh.count);
 
       gl.bindVertexArray(this.tensorPillars.vao);
