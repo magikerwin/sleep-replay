@@ -10,7 +10,20 @@
 //   3. Half-res Bloom pass B: 9-tap vertical Gaussian blur
 //   4. Composite pass: scene + additive bloom with smooth ACES-inspired highlight rolloff
 
+const MODE_DEEP_SLEEP = 1;
 const MODE_RECALL = 2;
+
+const MLP_HUE_RGB = [
+  [0.220, 0.741, 0.973], // 0: Cyan
+  [0.753, 0.518, 0.988], // 1: Violet
+  [0.957, 0.447, 0.714], // 2: Magenta
+  [0.984, 0.749, 0.141], // 3: Gold
+  [0.984, 0.443, 0.522], // 4: Crimson
+];
+
+function bufToL1(cell) {
+  return 64 + ((cell >> 4) * 4 + ((cell & 7) >> 1));
+}
 
 function mat4Perspective(fovRad, aspect, near, far) {
   const f = 1.0 / Math.tan(fovRad * 0.5);
@@ -525,10 +538,30 @@ export class WebGLRenderer {
     this.safeBottomPx = 0;
     this.lastViewProj = new Float32Array(16);
 
-    // Visual aesthetic morph: 0.0 = organic Neuroscience spheres, 1.0 = AI/ML 8x8 tensor stack.
+    // Visual aesthetic morph: 0.0 = sculpted Brain hemispheres, 1.0 = 4-layer AI MLP.
     this.domainMix = 0.0;
     this.targetDomainMix = 0.0;
     this._lastSentLayoutMix = -1.0;
+
+    // Preallocated GC-free buffers for true layer-by-layer MLP propagation (Buffer -> L1 -> L2 -> L3 -> L4).
+    this._mlpNeuronBuf = new Float32Array(128 * 8);
+    this._mlpLineBuf = new Float32Array(2048 * 14);
+    this._mlpPulseBuf = new Float32Array(512 * 8);
+    this._mlpPrevBufFlash = new Float32Array(64);
+    this._mlpNodeFlash = new Float32Array(64);
+    this._mlpNodeHue = new Float32Array(64).fill(3);
+    this._mlpPackets = [];
+    this._mlpPrevMode = -1;
+    this._mlpEvalCooldown = 0;
+    this._mlpEdges = [];
+    for (let n = 0; n < 16; n++) {
+      this._mlpEdges.push([64 + n, 80 + ((n + 1) & 15)]);
+      this._mlpEdges.push([64 + n, 80 + ((n + 5) & 15)]);
+      this._mlpEdges.push([80 + n, 96 + ((n + 2) & 15)]);
+      this._mlpEdges.push([80 + n, 96 + ((n + 6) & 15)]);
+      this._mlpEdges.push([96 + n, 112 + ((n + 3) & 15)]);
+      this._mlpEdges.push([96 + n, 112 + ((n + 7) & 15)]);
+    }
 
     // Check HDR float color buffer extension (optional; graceful RGBA8 fallback).
     this.hasFloatFbo = Boolean(gl.getExtension('EXT_color_buffer_float'));
@@ -545,6 +578,186 @@ export class WebGLRenderer {
     if (instant || this.reducedMotion) {
       this.domainMix = this.targetDomainMix;
     }
+    if (!isMl) {
+      this._mlpPackets.length = 0;
+      this._mlpNodeFlash.fill(0);
+    }
+  }
+
+  _buildMlpFrame(sim, wasmMemory, neuronView, synView, synVertCount, pulseView, pulseCount, dt) {
+    const buffer = wasmMemory.buffer;
+    const telem = new Float32Array(buffer, sim.telemetry_ptr(), sim.telemetry_len());
+    const ltStrength = telem[1];
+    const mode = Math.round(telem[10]);
+    const noisy = telem[11] > 0.5;
+
+    // Decay Base Model layer node flashes smoothly.
+    for (let j = 0; j < 64; j++) {
+      this._mlpNodeFlash[j] = Math.max(0.0, this._mlpNodeFlash[j] - dt * 2.6);
+    }
+
+    const spawnPacket = (from, to, stage, hue) => {
+      if (this._mlpPackets.length < 96) {
+        this._mlpPackets.push({ from, to, stage, t: 0.0, hue, speed: 7.5 });
+      }
+    };
+
+    // Trigger layer-by-layer cascade from real WASM Replay Buffer spikes or Recall eval wave.
+    if (mode !== MODE_RECALL) {
+      for (let c = 0; c < 64; c++) {
+        const bf = neuronView[c * 8 + 4];
+        if (bf > 0.62 && this._mlpPrevBufFlash[c] <= 0.62 && mode === MODE_DEEP_SLEEP) {
+          spawnPacket(c, bufToL1(c), 0, 1);
+        }
+        this._mlpPrevBufFlash[c] = bf;
+      }
+    } else {
+      this._mlpEvalCooldown -= dt;
+      if (this._mlpPrevMode !== MODE_RECALL || this._mlpEvalCooldown <= 0) {
+        this._mlpEvalCooldown = 1.35;
+        const inputs = [64, 69, 74, 79];
+        for (const inp of inputs) {
+          const j = inp - 64;
+          this._mlpNodeFlash[j] = 1.0;
+          this._mlpNodeHue[j] = 3;
+          // Only propagate beyond L1 if the Base Model actually consolidated during Sleep.
+          if (ltStrength > 0.30) {
+            const n = j & 15;
+            spawnPacket(inp, 80 + ((n + 1) & 15), 1, 3);
+            spawnPacket(inp, 80 + ((n + 5) & 15), 1, 3);
+          }
+        }
+      }
+    }
+    this._mlpPrevMode = mode;
+
+    // Advance active packets strictly one adjacent layer at a time (0: Buf->L1, 1: L1->L2, 2: L2->L3, 3: L3->L4).
+    const nextPackets = [];
+    for (let i = 0; i < this._mlpPackets.length; i++) {
+      const p = this._mlpPackets[i];
+      p.t += dt * p.speed;
+      if (noisy && mode === MODE_DEEP_SLEEP && p.t > 0.45 && ((p.from * 17 + p.stage * 31) & 3) === 0) {
+        const j = p.to - 64;
+        if (j >= 0 && j < 64) {
+          this._mlpNodeFlash[j] = 1.0;
+          this._mlpNodeHue[j] = 4; // Crimson disruption flash
+        }
+        continue;
+      }
+      if (p.t >= 1.0) {
+        const j = p.to - 64;
+        if (j >= 0 && j < 64) {
+          this._mlpNodeFlash[j] = 1.0;
+          this._mlpNodeHue[j] = p.stage === 0 ? 1 : 3;
+          if (p.stage < 3 && (mode === MODE_DEEP_SLEEP || (mode === MODE_RECALL && ltStrength > 0.30))) {
+            const n = j & 15;
+            const nextBase = 64 + (p.stage + 1) * 16;
+            const o1 = p.stage === 0 ? 1 : p.stage === 1 ? 2 : 3;
+            const o2 = p.stage === 0 ? 5 : p.stage === 1 ? 6 : 7;
+            spawnPacket(p.to, nextBase + ((n + o1) & 15), p.stage + 1, 3);
+            if (p.stage === 1 || mode === MODE_RECALL) {
+              spawnPacket(p.to, nextBase + ((n + o2) & 15), p.stage + 1, 3);
+            }
+          }
+        }
+      } else {
+        nextPackets.push(p);
+      }
+    }
+    this._mlpPackets = nextPackets;
+
+    // 1. Pack neuron buffer (keep Replay Buffer intact; drive L1..L4 flashes from cascade).
+    const nBuf = this._mlpNeuronBuf;
+    nBuf.set(neuronView.subarray(0, 128 * 8));
+    for (let j = 0; j < 64; j++) {
+      const off = (64 + j) * 8;
+      const fl = this._mlpNodeFlash[j];
+      nBuf[off + 4] = fl;
+      nBuf[off + 6] = this._mlpNodeHue[j];
+      nBuf[off + 7] = 0.050 * (1.0 + 1.25 * fl);
+    }
+
+    // 2. Pack line buffer: ONLY intra-buffer lines + adjacent-layer MLP edges (zero layer-skipping lines!).
+    const lBuf = this._mlpLineBuf;
+    let lv = 0;
+    const maxLineVerts = 2048 * 2;
+    const pushSeg = (i0, i1, rgb, a0, a1) => {
+      if (lv + 2 > maxLineVerts) return;
+      const b0 = i0 * 8;
+      const b1 = i1 * 8;
+      const o0 = lv * 7;
+      lBuf[o0] = nBuf[b0]; lBuf[o0 + 1] = nBuf[b0 + 1]; lBuf[o0 + 2] = nBuf[b0 + 2];
+      lBuf[o0 + 3] = rgb[0] * 0.85; lBuf[o0 + 4] = rgb[1] * 0.85; lBuf[o0 + 5] = rgb[2] * 0.85;
+      lBuf[o0 + 6] = a0;
+      const o1 = (lv + 1) * 7;
+      lBuf[o1] = nBuf[b1]; lBuf[o1 + 1] = nBuf[b1 + 1]; lBuf[o1 + 2] = nBuf[b1 + 2];
+      lBuf[o1 + 3] = rgb[0] * 1.15; lBuf[o1 + 4] = rgb[1] * 1.15; lBuf[o1 + 5] = rgb[2] * 1.15;
+      lBuf[o1 + 6] = a1;
+      lv += 2;
+    };
+
+    for (let k = 0; k + 1 < synVertCount; k += 2) {
+      const o0 = k * 7;
+      const o1 = (k + 1) * 7;
+      if (synView[o0] < -1.5 && synView[o1] < -1.5 && lv + 2 <= maxLineVerts) {
+        lBuf.set(synView.subarray(o0, o1 + 7), lv * 7);
+        lv += 2;
+      }
+    }
+    // Active Buffer -> L1 violet distillation links.
+    const violet = MLP_HUE_RGB[1];
+    const gold = MLP_HUE_RGB[3];
+    const crimson = MLP_HUE_RGB[4];
+    for (let i = 0; i < this._mlpPackets.length; i++) {
+      const p = this._mlpPackets[i];
+      if (p.stage === 0) {
+        pushSeg(p.from, p.to, noisy ? crimson : violet, 0.35, 0.85);
+      }
+    }
+    // Deterministic adjacent-layer golden MLP weights (L1->L2, L2->L3, L3->L4).
+    const baseAlpha = 0.04 + 0.38 * ltStrength;
+    for (let e = 0; e < this._mlpEdges.length; e++) {
+      const [pre, post] = this._mlpEdges[e];
+      const fl = Math.max(this._mlpNodeFlash[pre - 64], this._mlpNodeFlash[post - 64]);
+      const a = Math.min(1.0, baseAlpha + 0.65 * fl);
+      pushSeg(pre, post, gold, a * 0.72, a);
+    }
+
+    // 3. Pack pulse buffer: ONLY intra-buffer pulses + active layer-by-layer MLP packets.
+    const pBuf = this._mlpPulseBuf;
+    let pc = 0;
+    for (let p = 0; p < pulseCount && pc < 512; p++) {
+      const off = p * 8;
+      if (pulseView[off] < -1.5) {
+        pBuf.set(pulseView.subarray(off, off + 8), pc * 8);
+        pc++;
+      }
+    }
+    for (let i = 0; i < this._mlpPackets.length && pc < 512; i++) {
+      const p = this._mlpPackets[i];
+      const b0 = p.from * 8;
+      const b1 = p.to * 8;
+      const t = Math.min(1.0, Math.max(0.0, p.t));
+      const rgb = MLP_HUE_RGB[noisy && mode === MODE_DEEP_SLEEP && p.stage === 0 ? 4 : p.hue];
+      const off = pc * 8;
+      pBuf[off] = nBuf[b0] + (nBuf[b1] - nBuf[b0]) * t;
+      pBuf[off + 1] = nBuf[b0 + 1] + (nBuf[b1 + 1] - nBuf[b0 + 1]) * t;
+      pBuf[off + 2] = nBuf[b0 + 2] + (nBuf[b1 + 2] - nBuf[b0 + 2]) * t;
+      pBuf[off + 3] = rgb[0] * 1.3;
+      pBuf[off + 4] = rgb[1] * 1.3;
+      pBuf[off + 5] = rgb[2] * 1.3;
+      pBuf[off + 6] = 0.082;
+      pBuf[off + 7] = 0.94;
+      pc++;
+    }
+
+    return {
+      neuronView: nBuf,
+      synView: lBuf.subarray(0, lv * 7),
+      synVertCount: lv,
+      pulseView: pBuf.subarray(0, pc * 8),
+      pulseCount: pc,
+    };
   }
 
   _initPrograms() {
@@ -935,13 +1148,22 @@ export class WebGLRenderer {
     // Zero-copy Float32Array views directly into WASM linear memory.
     const buffer = wasmMemory.buffer;
     const neuronCount = sim.neuron_count();
-    const neuronView = new Float32Array(buffer, sim.neuron_instance_ptr(), neuronCount * 8);
+    let neuronView = new Float32Array(buffer, sim.neuron_instance_ptr(), neuronCount * 8);
 
-    const synVertCount = sim.synapse_vertex_count();
-    const synView = new Float32Array(buffer, sim.synapse_line_ptr(), synVertCount * 7);
+    let synVertCount = sim.synapse_vertex_count();
+    let synView = new Float32Array(buffer, sim.synapse_line_ptr(), synVertCount * 7);
 
-    const pulseCount = sim.pulse_count();
-    const pulseView = new Float32Array(buffer, sim.pulse_instance_ptr(), pulseCount * 8);
+    let pulseCount = sim.pulse_count();
+    let pulseView = new Float32Array(buffer, sim.pulse_instance_ptr(), pulseCount * 8);
+
+    if (mixVal > 0.55) {
+      const mlp = this._buildMlpFrame(sim, wasmMemory, neuronView, synView, synVertCount, pulseView, pulseCount, dt);
+      neuronView = mlp.neuronView;
+      synView = mlp.synView;
+      synVertCount = mlp.synVertCount;
+      pulseView = mlp.pulseView;
+      pulseCount = mlp.pulseCount;
+    }
 
     const isRecall = sim.mode() === MODE_RECALL;
 
