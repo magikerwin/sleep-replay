@@ -263,6 +263,9 @@ async function boot() {
     btnDomain: document.getElementById('btn-domain-toggle'),
     domainOpts: document.querySelectorAll('.domain-opt'),
     btnShorts: document.getElementById('btn-shorts-toggle'),
+    lblShorts: document.getElementById('lbl-shorts-toggle'),
+    btnTools: document.getElementById('btn-tools-toggle'),
+    toolsPopover: document.getElementById('tools-popover'),
     viewStory: document.getElementById('view-story'),
     viewLab: document.getElementById('view-lab'),
     topbar: document.querySelector('.hud-topbar'),
@@ -675,6 +678,22 @@ async function boot() {
     tick();
   }
 
+  function setToolsOpen(open) {
+    if (!ui.toolsPopover || !ui.btnTools) return;
+    ui.toolsPopover.hidden = !open;
+    ui.btnTools.setAttribute('aria-expanded', String(open));
+  }
+
+  function toggleShortsMode(forceState) {
+    const active = document.body.classList.toggle('shorts-mode', forceState);
+    ui.btnShorts.setAttribute('aria-pressed', String(active));
+    ui.lblShorts.textContent = active ? '✕ Exit 9:16 Mode' : '📱 9:16 Shorts Mode';
+    requestAnimationFrame(() => {
+      renderer.resize();
+      updateSafeInsets();
+    });
+  }
+
   function setView(view) {
     currentView = view === 'lab' ? 'lab' : 'story';
     const isStory = currentView === 'story';
@@ -686,10 +705,13 @@ async function boot() {
     ui.viewStory.setAttribute('aria-selected', String(isStory));
     ui.viewLab.setAttribute('aria-selected', String(!isStory));
 
-    if (isStory && document.body.classList.contains('shorts-mode')) {
-      document.body.classList.remove('shorts-mode');
-      ui.btnShorts.setAttribute('aria-pressed', 'false');
-      ui.btnShorts.textContent = '📱 9:16 Shorts Mode';
+    if (isStory) {
+      setToolsOpen(false);
+      if (document.body.classList.contains('shorts-mode')) {
+        document.body.classList.remove('shorts-mode');
+        ui.btnShorts.setAttribute('aria-pressed', 'false');
+        ui.lblShorts.textContent = '📱 9:16 Shorts Mode';
+      }
     }
     cancelPresets();
     if (isStory) {
@@ -817,6 +839,18 @@ async function boot() {
   });
 
   window.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.key === 'Escape' && ui.toolsPopover && !ui.toolsPopover.hidden) {
+      setToolsOpen(false);
+      return;
+    }
+    if ((e.key === 's' || e.key === 'S') && currentView === 'lab') {
+      e.preventDefault();
+      toggleShortsMode();
+      return;
+    }
     if (currentView !== 'story') return;
     if (e.key === 'ArrowRight' && storyBeat < STORY_BEATS.length - 1) {
       goToBeat(storyBeat + 1);
@@ -844,14 +878,21 @@ async function boot() {
     }
   });
 
-  ui.btnShorts.addEventListener('click', () => {
-    const active = document.body.classList.toggle('shorts-mode');
-    ui.btnShorts.setAttribute('aria-pressed', String(active));
-    ui.btnShorts.textContent = active ? '✕ Exit 9:16 Mode' : '📱 9:16 Shorts Mode';
-    requestAnimationFrame(() => {
-      renderer.resize();
-      updateSafeInsets();
+  if (ui.btnTools) {
+    ui.btnTools.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setToolsOpen(ui.toolsPopover.hidden);
     });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (ui.toolsPopover && !ui.toolsPopover.hidden && !e.target.closest('.tools-wrap')) {
+      setToolsOpen(false);
+    }
+  });
+
+  ui.btnShorts.addEventListener('click', () => {
+    toggleShortsMode();
   });
 
   ui.modeWake.addEventListener('click', () => {
