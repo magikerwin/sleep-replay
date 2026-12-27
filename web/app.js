@@ -158,48 +158,24 @@ const STORY_BEATS = [
     },
   },
   {
-    bridgeNeuro: '🧠 10x Sleep Replay (SWR)',
-    bridgeMl: '🤖 Experience Replay & Distillation',
+    bridgeNeuro: '🧠 10x Replay + Pruning (SWR/SHY)',
+    bridgeMl: '🤖 Replay Distillation + Weight Decay',
     neuro: {
-      step: 'Offline Replay',
-      question: 'How do you train slow memory without repeating the day?',
-      body: 'Go quiet. The inner <span class="hl-cyan">fast core</span> self-replays today\'s path at 10x speed, sending <span class="hl-violet">violet pulses</span> outward so the slow <span class="hl-gold">outer shell</span> learns in dozens of tiny, safe steps.',
+      step: 'Replay & Prune',
+      question: 'How does sleep lock in real memories while erasing noise?',
+      body: 'Go quiet. The <span class="hl-cyan">fast core</span> replays today\'s path at 10x speed via <span class="hl-violet">violet pulses</span> into the <span class="hl-gold">gold shell</span> — while un-replayed <span class="hl-crimson">red noise</span> fades away.',
       mazeTitle: '2D World',
-      mazeCaption: 'Live 10x replay across tiles',
-      action: 'Speed 2×',
-      actionTone: 'is-cyan',
-      next: 'Next →',
-    },
-    ml: {
-      step: 'Offline Replay',
-      question: 'How do you train the base model without re-collecting data?',
-      body: 'Pause live input. The <span class="hl-cyan">Replay Buffer</span> re-runs old steps at 10x speed, sending <span class="hl-violet">violet pulses</span> outward so the <span class="hl-gold">Base Model</span> learns smoothly without a destructive jump.',
-      mazeTitle: '2D States',
-      mazeCaption: 'Live 10x batch replay heat',
-      action: 'Speed 2×',
-      actionTone: 'is-cyan',
-      next: 'Next →',
-    },
-  },
-  {
-    bridgeNeuro: '🧠 Synaptic Pruning (SHY)',
-    bridgeMl: '🤖 Weight Decay & Pruning',
-    neuro: {
-      step: 'Dropping Noise',
-      question: "Why doesn't sleep copy all that red noise into memory too?",
-      body: 'During sleep, every fast link fades slightly. Real paths <span class="hl-cyan">replay and stay strong</span>, while random <span class="hl-crimson">noise links</span> never repeat and quietly vanish.',
-      mazeTitle: '2D World',
-      mazeCaption: 'Noise fades · route stays sharp',
+      mazeCaption: '10x replay builds gold · noise vanishes',
       action: 'Add Noise',
       actionTone: '',
       next: 'Next →',
     },
     ml: {
-      step: 'Dropping Noise',
-      question: "Why doesn't replay memorize the random clutter too?",
-      body: 'Every link shrinks slightly each pass. Real patterns <span class="hl-cyan">replay and stay strong</span>, while random <span class="hl-crimson">clutter weights</span> shrink to zero and drop away.',
+      step: 'Replay & Weight Decay',
+      question: 'How do you train the base model without memorizing clutter?',
+      body: 'Pause live input. The <span class="hl-cyan">Replay Buffer</span> feeds <span class="hl-violet">violet mini-batches</span> into the <span class="hl-gold">4-layer MLP</span> while weight decay shrinks random <span class="hl-crimson">clutter</span> to zero.',
       mazeTitle: '2D States',
-      mazeCaption: 'Clutter decays · trace survives',
+      mazeCaption: '10x batch replay · clutter decays',
       action: 'Noisy Replay',
       actionTone: '',
       next: 'Next →',
@@ -404,7 +380,7 @@ async function boot() {
     const d = DOMAIN_LABELS[domain];
 
     ui.storyMazeTitle.textContent = copy.mazeTitle;
-    if (storyBeat === 3 && sim.noise_disruption()) {
+    if (storyBeat === 2 && sim.noise_disruption()) {
       ui.storyMazeCaption.textContent = domain === 'ml'
         ? 'Static shreds batch replay!'
         : 'Crimson static shreds replay!';
@@ -434,10 +410,8 @@ async function boot() {
     ui.storyPrev.disabled = storyBeat === 0;
     ui.storyNext.textContent = copy.next;
 
-    // Update dynamic contrast action button label for live-toggled beats.
-    if (storyBeat === 2) {
-      ui.storyAction.textContent = speedMult >= 1.8 ? 'Speed 0.6×' : copy.action;
-    } else if (storyBeat === 3 && sim.noise_disruption()) {
+    // Update dynamic contrast action button label for live-toggled Act 3.
+    if (storyBeat === 2 && sim.noise_disruption()) {
       ui.storyAction.textContent = domain === 'ml' ? 'Clean Distill' : 'Clean Sleep';
     } else {
       ui.storyAction.textContent = copy.action;
@@ -785,26 +759,18 @@ async function boot() {
       speedMult = 1.0;
       runAllNighterPreset();
     } else if (clamped === 2) {
-      // Beat 3: Clean 10x Sleep Replay (SWR) / Offline Knowledge Distillation at calm 0.6x
-      // so readers watch Neocortex climb smoothly 0% -> 100% as violet bursts arrive.
-      speedMult = 0.6;
-      ui.speedSlider.value = '0.6';
-      ui.speedValue.textContent = '0.6x';
-      encodeCleanPathSync(3);
-      sim.set_noise_disruption(false);
-      sim.set_mode(MODE_DEEP_SLEEP);
-      renderStoryCopy();
-      syncModeIndicators();
-    } else if (clamped === 3) {
-      // Beat 4: Synaptic Pruning (SHY) with extra daytime clutter.
-      speedMult = 1.0;
+      // Act 3: Unified Deep Sleep (10x Replay + SHY Pruning) at calm 0.8x
+      // with extra daytime clutter so readers watch gold climb while red noise vanishes.
+      speedMult = 0.8;
+      ui.speedSlider.value = '0.8';
+      ui.speedValue.textContent = '0.8x';
       encodeCleanPathSync(5);
       sim.set_noise_disruption(false);
       sim.set_mode(MODE_DEEP_SLEEP);
       renderStoryCopy();
       syncModeIndicators();
-    } else if (clamped === 4) {
-      // Beat 5: Proof — Cortex-Only Recall after real consolidation.
+    } else if (clamped === 3) {
+      // Act 4: Proof — Cortex-Only Recall after real consolidation.
       speedMult = 1.0;
       const t = new Float32Array(wasmMemory.buffer, sim.telemetry_ptr(), sim.telemetry_len());
       if (primaryPath.length !== CLEAN_DEMO_PATH.length || t[1] < 0.7) {
@@ -834,18 +800,13 @@ async function boot() {
       sim.start_cortex_recall(primaryPath.length > 0 ? primaryPath[0] : OVERLOAD_PATHS[0][0]);
       syncModeIndicators();
     } else if (storyBeat === 2) {
-      speedMult = speedMult >= 1.8 ? 0.6 : 2.0;
-      ui.speedSlider.value = speedMult.toFixed(1);
-      ui.speedValue.textContent = `${speedMult.toFixed(1)}x`;
-      renderStoryCopy();
-    } else if (storyBeat === 3) {
       const nextNoisy = !sim.noise_disruption();
       encodeCleanPathSync(5);
       sim.set_noise_disruption(nextNoisy);
       sim.set_mode(MODE_DEEP_SLEEP);
       renderStoryCopy();
       syncModeIndicators();
-    } else if (storyBeat === 4) {
+    } else if (storyBeat === 3) {
       sim.start_cortex_recall(primaryPath.length > 0 ? primaryPath[0] : CLEAN_DEMO_PATH[0]);
       syncModeIndicators();
     }
@@ -1470,23 +1431,13 @@ async function boot() {
       ui.storyStLbl.textContent = slowLbl;
       ui.storyStVal.textContent = `${ltPct}%`;
       ui.storyStVal.className = 'story-stat-v num color-gold';
-      ui.storyLtLbl.textContent = 'Replay Bursts';
-      ui.storyLtVal.textContent = `${fwdTotal + revTotal}`;
-      ui.storyLtVal.className = 'story-stat-v num color-violet';
-      ui.storyNoiseLbl.textContent = fastLbl;
-      ui.storyNoiseVal.textContent = `${stPct}%`;
-      ui.storyNoiseVal.className = 'story-stat-v num color-cyan';
-    } else if (storyBeat === 3) {
-      ui.storyStLbl.textContent = noiseLbl;
-      ui.storyStVal.textContent = `${noisePct}%`;
-      ui.storyStVal.className = 'story-stat-v num color-crimson';
-      ui.storyLtLbl.textContent = isMl ? 'Dropped Links' : 'Noise Dropped';
+      ui.storyLtLbl.textContent = isMl ? 'Pruned' : 'Noise Cut';
       ui.storyLtVal.textContent = `${prunedTotal}`;
       ui.storyLtVal.className = 'story-stat-v num color-violet';
-      ui.storyNoiseLbl.textContent = slowLbl;
-      ui.storyNoiseVal.textContent = `${ltPct}%`;
-      ui.storyNoiseVal.className = 'story-stat-v num color-gold';
-    } else if (storyBeat === 4) {
+      ui.storyNoiseLbl.textContent = noiseLbl;
+      ui.storyNoiseVal.textContent = `${noisePct}%`;
+      ui.storyNoiseVal.className = 'story-stat-v num color-crimson';
+    } else if (storyBeat === 3) {
       const rSeqNow = recalledCount > 0 ? Array.from(new Uint8Array(buffer, sim.recalled_ptr(), recalledCount)) : [];
       const b4Acc = computeRecallAccuracy(primaryPath.length > 0 ? primaryPath : CLEAN_DEMO_PATH, rSeqNow);
       ui.storyStLbl.textContent = isMl ? 'Eval Acc' : 'Recall Acc';
@@ -1530,7 +1481,7 @@ async function boot() {
         ui.storyMazeBadge.className = cls;
         if (storyBeat === 1 && currentView === 'story') {
           ui.storyMazeCaption.textContent = `Recall: ${acc.pct}% (${acc.status})`;
-        } else if (storyBeat === 4 && currentView === 'story') {
+        } else if (storyBeat === 3 && currentView === 'story') {
           ui.storyMazeCaption.textContent = `Recall: ${acc.pct}% (${acc.matched}/${acc.total} ${acc.status})`;
         }
       } else {
