@@ -92,41 +92,45 @@ const OVERLOAD_PATHS = [
 const STORY_BEATS = [
   {
     neuro: {
-      step: '1 / 5 · Fast Memory',
-      question: "Why can't you keep a memory forever just by seeing it once?",
-      body: 'Each tile in the 2D grid maps 1:1 to a <span class="hl-cyan">cyan place cell</span> inside. Walking a route wires them fast plus weak <span class="hl-crimson">noise</span>, while the outer <span class="hl-gold">gold shell</span> stays blank.',
+      step: '1 / 5 · The Two-Speed Dilemma',
+      question: "Why can't one brain learn fast AND remember safely?",
+      body: 'High plasticity writes a route in one walk — but also traps <span class="hl-crimson">random noise</span>. So the brain splits the job: a fast inner <span class="hl-cyan">Hippocampus</span> records today\'s 2D walk while the slow outer <span class="hl-gold">Neocortex</span> refuses to change from one noisy pass.',
+      rule: 'Fast inner (1 walk) → route + noise · Slow outer → stays 0% safe',
       mazeTitle: '2D World',
       mazeCaption: '64 tiles = 64 inner cyan cells',
-      action: 'Try Recall Now',
+      action: 'Test Recall',
       actionTone: 'is-gold',
       next: 'Next →',
     },
     ml: {
-      step: '1 / 5 · Online Buffer',
-      question: 'Why does online learning not generalize from one quick pass?',
-      body: 'Each tile maps 1:1 to a <span class="hl-cyan">cyan buffer slot</span> inside. One rollout writes a fast trace plus <span class="hl-crimson">clutter</span>, while the outer <span class="hl-gold">Slow-Weight Backbone</span> stays blank at 0%.',
+      step: '1 / 5 · The Two-Speed Dilemma',
+      question: "Why can't one network learn in 1 step without corrupting old weights?",
+      body: 'A high learning rate fits one rollout instantly — but memorizes <span class="hl-crimson">clutter</span> and wrecks prior skills. Splitting into a fast inner <span class="hl-cyan">Replay Buffer</span> and a slow outer <span class="hl-gold">Backbone</span> protects long-term weights.',
+      rule: 'Fast buffer (η high) → 1-shot fit + noise · Slow backbone (η low) → 0% safe',
       mazeTitle: '2D States',
       mazeCaption: '64 states = 64 inner buffer nodes',
-      action: 'Test Backbone Eval',
+      action: 'Test Eval',
       actionTone: 'is-gold',
       next: 'Next →',
     },
   },
   {
     neuro: {
-      step: '2 / 5 · All-Nighter Overload',
-      question: 'What happens if you keep cramming without sleeping?',
-      body: 'Four crossing routes flood the same <span class="hl-cyan">place cells</span> without sleep, tangling into a dense <span class="hl-crimson">crimson noise web</span>. Old hubs overwrite each other while <span class="hl-gold">Neocortex</span> stays near 0%.',
+      step: '2 / 5 · Why Fast Weights Alone Crash',
+      question: 'Why not just keep every memory in the fast inner shell forever?',
+      body: 'All routes share the same 64 neurons. When 4 routes cross the same hubs, <span class="hl-crimson">branch competition</span> scales down old links (×0.85) to stop runaway firing — literally overwriting earlier memories.',
+      rule: 'Shared hubs + fast writes → new routes overwrite old ones',
       mazeTitle: '2D World',
       mazeCaption: '4 crossing routes → hub clash',
-      action: 'Replay Cramming',
+      action: 'Replay Overload',
       actionTone: '',
       next: 'Next →',
     },
     ml: {
-      step: '2 / 5 · Catastrophic Forgetting',
-      question: 'What happens if you fit new data continuously without consolidation?',
-      body: 'Four crossing rollouts saturate the same <span class="hl-cyan">Replay Buffer</span> slots with <span class="hl-crimson">interference</span>. Hub competition erases early traces while the <span class="hl-gold">Backbone</span> learns nothing.',
+      step: '2 / 5 · Why Online Training Crashes',
+      question: 'Why not just keep training online with a high learning rate?',
+      body: 'New rollouts reuse the same 64 nodes. Crossing hubs trigger <span class="hl-crimson">weight competition</span> (×0.85) and <span class="hl-crimson">clutter</span>, erasing earlier trajectories while the slow <span class="hl-gold">Backbone</span> learns nothing.',
+      rule: 'Shared weights + online updates → Catastrophic Forgetting',
       mazeTitle: '2D States',
       mazeCaption: '4 crossing rollouts → clash',
       action: 'Replay Overload',
@@ -136,68 +140,74 @@ const STORY_BEATS = [
   },
   {
     neuro: {
-      step: '3 / 5 · 10x Sleep Replay (SWR)',
-      question: 'How does sleep move a memory from fast RAM to permanent storage?',
-      body: 'At 10x speed, <span class="hl-cyan">forward</span> and <span class="hl-magenta">reverse ripples</span> flash across the 2D tiles automatically. Forward waves fire <span class="hl-violet">violet projections</span> outward to wire <span class="hl-gold">Neocortex (SSD)</span>.',
+      step: '3 / 5 · Why Offline Replay Works',
+      question: 'How do you train a slow outer shell without walking the maze 20 times?',
+      body: 'Go offline. With no new input, the fast <span class="hl-cyan">inner shell</span> self-replays the route at 10x speed, sending <span class="hl-violet">violet bursts</span> outward so the slow <span class="hl-gold">Neocortex</span> gets dozens of tiny, safe updates instead of one destructive jump.',
+      rule: '10x self-replay × small Δw_slow → safe consolidation (0% → 100%)',
       mazeTitle: '2D World',
       mazeCaption: 'Live 10x replay across tiles',
-      action: 'Boost Speed (2x)',
+      action: 'Speed 2×',
       actionTone: 'is-cyan',
       next: 'Next →',
     },
     ml: {
-      step: '3 / 5 · Offline Knowledge Distillation',
-      question: 'How does offline replay transfer fast traces into stable weights?',
-      body: 'At 10x speed, <span class="hl-cyan">forward</span> and <span class="hl-magenta">reverse TD</span> bursts sweep across the 2D states automatically. Forward waves send <span class="hl-violet">distillation pulses</span> outward to the <span class="hl-gold">Backbone</span>.',
+      step: '3 / 5 · Why Offline Replay Works',
+      question: 'How do you train a slow backbone without re-collecting the data 20 times?',
+      body: 'Go offline. The <span class="hl-cyan">Replay Buffer</span> re-samples the trajectory at 10x speed, firing <span class="hl-violet">distillation bursts</span> outward so the slow <span class="hl-gold">Backbone</span> integrates it safely in small gradient steps.',
+      rule: 'Offline Knowledge Distillation: 10x replay × small Δw → stable weights',
       mazeTitle: '2D States',
       mazeCaption: 'Live 10x batch replay heat',
-      action: 'Boost Speed (2x)',
+      action: 'Speed 2×',
       actionTone: 'is-cyan',
       next: 'Next →',
     },
   },
   {
     neuro: {
-      step: '4 / 5 · Synaptic Pruning (SHY)',
-      question: "Why doesn't sleep memorize all the random daytime noise too?",
-      body: 'Global downscaling weakens every synapse during sleep. Replayed pathways stay bright while unused <span class="hl-crimson">noise links</span> fade below threshold and prune away.',
+      step: '4 / 5 · Why Sleep Drops the Noise',
+      question: "Wait — why doesn't sleep copy all that crimson noise into memory too?",
+      body: 'Every millisecond of sleep shrinks all fast links slightly (×0.9987). Coherent routes <span class="hl-cyan">replay and boost back up</span>, while random <span class="hl-crimson">noise links</span> never form chains, fall below 0.12, and get pruned.',
+      rule: 'Shrink all (×0.9987) + boost replayed chains → only noise gets pruned',
       mazeTitle: '2D World',
       mazeCaption: 'Noise fades · route stays sharp',
-      action: 'Test Fragmented Sleep',
+      action: 'Add Noise',
       actionTone: '',
       next: 'Next →',
     },
     ml: {
-      step: '4 / 5 · L2 Weight Decay & Pruning',
-      question: 'Why does weight decay clean up noise instead of erasing the signal?',
-      body: 'Global multiplicative decay shrinks all fast weights every step. Repeatedly distilled trajectories survive while unused <span class="hl-crimson">clutter weights</span> drop out and prune away.',
+      step: '4 / 5 · Why Decay Drops the Clutter',
+      question: "Wait — why doesn't offline distillation memorize the random clutter too?",
+      body: 'Global weight decay (×0.9987) shrinks every fast link. Coherent trajectories <span class="hl-cyan">replay and stay reinforced</span>, while uncorrelated <span class="hl-crimson">clutter</span> drops below 0.12 and prunes away.',
+      rule: 'L2 Weight Decay (×0.9987) + replay boost → pure signal survives',
       mazeTitle: '2D States',
       mazeCaption: 'Clutter decays · trace survives',
-      action: 'Test Noisy Distillation',
+      action: 'Noisy Replay',
       actionTone: '',
       next: 'Next →',
     },
   },
   {
     neuro: {
-      step: '5 / 5 · Cortex-Only Recall',
-      question: 'Did the outer shell actually learn the memory?',
-      body: 'The inner <span class="hl-cyan">Hippocampus</span> is now completely silenced. Only the outer <span class="hl-gold">Neocortex</span> start node fires — watch the <span class="hl-gold">dashed golden path</span> prove consolidation.',
+      step: '5 / 5 · The Proof & AI Takeaway',
+      question: 'Did the slow outer shell truly learn the route — without the noise?',
+      body: 'We now switch the inner <span class="hl-cyan">Hippocampus</span> completely off and spark only the first <span class="hl-gold">Neocortex</span> node. The outer shell walks all 8 tiles alone — proving why sleep (and AI replay + weight decay) solves forgetting.',
+      rule: 'Inner core OFF → Outer Gold recalls 8/8 cleanly, 0% noise',
       mazeTitle: '2D World',
       mazeCaption: 'Dashed gold = outer shell only',
-      action: 'Replay Golden Recall',
+      action: 'Replay Recall',
       actionTone: 'is-gold',
-      next: 'Open Lab Sandbox →',
+      next: 'Open Lab →',
     },
     ml: {
-      step: '5 / 5 · Backbone Evaluation',
-      question: 'Can the slow backbone reproduce the trajectory alone?',
-      body: 'The <span class="hl-cyan">Replay Buffer</span> is disconnected. Only the outer <span class="hl-gold">Slow-Weight Backbone</span> start node fires — watch the <span class="hl-gold">dashed golden rollout</span> confirm distillation.',
+      step: '5 / 5 · The Proof & AI Takeaway',
+      question: 'Can the slow backbone reproduce the rollout with the buffer removed?',
+      body: 'The <span class="hl-cyan">Replay Buffer</span> is now disconnected and only the first <span class="hl-gold">Backbone</span> node fires. It reproduces all 8 states cleanly — the exact principle behind DQN replay, distillation, and weight decay.',
+      rule: 'Buffer OFF → Slow-Weight Backbone recalls 8/8 cleanly, 0% clutter',
       mazeTitle: '2D States',
       mazeCaption: 'Dashed gold = backbone only',
-      action: 'Replay Backbone Eval',
+      action: 'Replay Eval',
       actionTone: 'is-gold',
-      next: 'Open Lab Sandbox →',
+      next: 'Open Lab →',
     },
   },
 ];
@@ -262,6 +272,7 @@ async function boot() {
     storyDots: document.querySelectorAll('.story-dot'),
     storyQuestion: document.getElementById('story-question'),
     storyBody: document.getElementById('story-body'),
+    storyRule: document.getElementById('story-rule'),
     storyStLbl: document.getElementById('story-st-lbl'),
     storyStVal: document.getElementById('story-st-val'),
     storyLtLbl: document.getElementById('story-lt-lbl'),
@@ -378,6 +389,7 @@ async function boot() {
     ui.storyStepLabel.textContent = copy.step;
     ui.storyQuestion.textContent = copy.question;
     ui.storyBody.innerHTML = copy.body;
+    ui.storyRule.textContent = copy.rule;
     ui.storyStLbl.textContent = d.shortTerm;
     ui.storyLtLbl.textContent = d.longTerm;
     ui.storyNoiseLbl.textContent = domain === 'ml' ? 'Clutter Weights' : 'Noise Clutter';
@@ -391,9 +403,9 @@ async function boot() {
 
     // Update dynamic contrast action button label for live-toggled beats.
     if (storyBeat === 2) {
-      ui.storyAction.textContent = speedMult >= 1.8 ? 'Normal Speed (1x)' : copy.action;
+      ui.storyAction.textContent = speedMult >= 1.8 ? 'Speed 0.6×' : copy.action;
     } else if (storyBeat === 3 && sim.noise_disruption()) {
-      ui.storyAction.textContent = domain === 'ml' ? 'Restore Clean Distill' : 'Restore Clean Sleep';
+      ui.storyAction.textContent = domain === 'ml' ? 'Clean Distill' : 'Clean Sleep';
     } else {
       ui.storyAction.textContent = copy.action;
     }
@@ -661,10 +673,11 @@ async function boot() {
       speedMult = 1.0;
       runAllNighterPreset();
     } else if (clamped === 2) {
-      // Beat 3: Clean 10x Sleep Replay (SWR) / Offline Knowledge Distillation.
-      speedMult = 1.0;
-      ui.speedSlider.value = '1.0';
-      ui.speedValue.textContent = '1.0x';
+      // Beat 3: Clean 10x Sleep Replay (SWR) / Offline Knowledge Distillation at calm 0.6x
+      // so readers watch Neocortex climb smoothly 0% -> 100% as violet bursts arrive.
+      speedMult = 0.6;
+      ui.speedSlider.value = '0.6';
+      ui.speedValue.textContent = '0.6x';
       encodeCleanPathSync(3);
       sim.set_noise_disruption(false);
       sim.set_mode(MODE_DEEP_SLEEP);
@@ -704,7 +717,7 @@ async function boot() {
     } else if (storyBeat === 1) {
       runAllNighterPreset();
     } else if (storyBeat === 2) {
-      speedMult = speedMult >= 1.8 ? 1.0 : 2.0;
+      speedMult = speedMult >= 1.8 ? 0.6 : 2.0;
       ui.speedSlider.value = speedMult.toFixed(1);
       ui.speedValue.textContent = `${speedMult.toFixed(1)}x`;
       renderStoryCopy();
@@ -1090,13 +1103,57 @@ async function boot() {
     ui.valSynapses.textContent = `${plasticCount} · ${noisePct}%`;
     ui.barNoise.style.transform = `scaleX(${Math.min(1, t[4] / 100).toFixed(3)})`;
 
-    ui.storyStVal.textContent = `${stPct}%`;
-    ui.storyLtVal.textContent = `${ltPct}%`;
-    ui.storyNoiseVal.textContent = `${noisePct}%`;
+    const fwdTotal = Math.round(t[5]);
+    const revTotal = Math.round(t[6]);
+    const prunedTotal = Math.round(t[7]);
+    const d = DOMAIN_LABELS[domain];
+    const expLen = primaryPath.length || CLEAN_DEMO_PATH.length;
 
-    ui.valFwdCount.textContent = String(Math.round(t[5]));
-    ui.valRevCount.textContent = String(Math.round(t[6]));
-    ui.valPrunedCount.textContent = String(Math.round(t[7]));
+    if (storyBeat === 2) {
+      ui.storyStLbl.textContent = d.longTerm;
+      ui.storyStVal.textContent = `${ltPct}%`;
+      ui.storyStVal.className = 'story-stat-v num color-gold';
+      ui.storyLtLbl.textContent = domain === 'ml' ? 'Replay Bursts' : 'SWR Bursts';
+      ui.storyLtVal.textContent = `${fwdTotal + revTotal}`;
+      ui.storyLtVal.className = 'story-stat-v num color-violet';
+      ui.storyNoiseLbl.textContent = d.shortTerm;
+      ui.storyNoiseVal.textContent = `${stPct}%`;
+      ui.storyNoiseVal.className = 'story-stat-v num color-cyan';
+    } else if (storyBeat === 3) {
+      ui.storyStLbl.textContent = domain === 'ml' ? 'Clutter Weights' : 'Noise Clutter';
+      ui.storyStVal.textContent = `${noisePct}%`;
+      ui.storyStVal.className = 'story-stat-v num color-crimson';
+      ui.storyLtLbl.textContent = domain === 'ml' ? 'Pruned Weights' : 'Pruned Links';
+      ui.storyLtVal.textContent = `${prunedTotal}`;
+      ui.storyLtVal.className = 'story-stat-v num color-violet';
+      ui.storyNoiseLbl.textContent = d.longTerm;
+      ui.storyNoiseVal.textContent = `${ltPct}%`;
+      ui.storyNoiseVal.className = 'story-stat-v num color-gold';
+    } else if (storyBeat === 4) {
+      ui.storyStLbl.textContent = domain === 'ml' ? 'Backbone Eval' : 'Cortex Recall';
+      ui.storyStVal.textContent = `${recalledCount}/${expLen}`;
+      ui.storyStVal.className = 'story-stat-v num color-gold';
+      ui.storyLtLbl.textContent = d.longTerm;
+      ui.storyLtVal.textContent = `${ltPct}%`;
+      ui.storyLtVal.className = 'story-stat-v num color-gold';
+      ui.storyNoiseLbl.textContent = domain === 'ml' ? 'Clutter Weights' : 'Noise Clutter';
+      ui.storyNoiseVal.textContent = `${noisePct}%`;
+      ui.storyNoiseVal.className = 'story-stat-v num color-crimson';
+    } else {
+      ui.storyStLbl.textContent = d.shortTerm;
+      ui.storyStVal.textContent = `${stPct}%`;
+      ui.storyStVal.className = 'story-stat-v num color-cyan';
+      ui.storyLtLbl.textContent = d.longTerm;
+      ui.storyLtVal.textContent = `${ltPct}%`;
+      ui.storyLtVal.className = 'story-stat-v num color-gold';
+      ui.storyNoiseLbl.textContent = domain === 'ml' ? 'Clutter Weights' : 'Noise Clutter';
+      ui.storyNoiseVal.textContent = `${noisePct}%`;
+      ui.storyNoiseVal.className = 'story-stat-v num color-crimson';
+    }
+
+    ui.valFwdCount.textContent = String(fwdTotal);
+    ui.valRevCount.textContent = String(revTotal);
+    ui.valPrunedCount.textContent = String(prunedTotal);
 
     if (mode === MODE_RECALL) {
       const expectedLen = primaryPath.length || 0;
