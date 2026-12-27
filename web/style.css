@@ -1387,9 +1387,9 @@ body.view-story .story-card {
   width: 100%;
   height: 100%;
   display: block;
-  touch-action: none;
-  cursor: default;
-  pointer-events: none;
+  touch-action: pan-y;
+  cursor: crosshair;
+  pointer-events: auto;
 }
 
 .story-maze-caption {

@@ -554,6 +554,11 @@ export class WebGLRenderer {
       this._mlpEdges.push([96 + n, 112 + ((n + 7) & 15)]);
     }
 
+    // Preallocated GC-free hover linking overlay buffers (2D maze tile -> 3D neuron + target cortex/MLP tether).
+    this.hoveredCell = -1;
+    this._hoverNeuronBuf = new Float32Array(128 * 8);
+    this._hoverLineBuf = new Float32Array(2048 * 14);
+
     // Check HDR float color buffer extension (optional; graceful RGBA8 fallback).
     this.hasFloatFbo = Boolean(gl.getExtension('EXT_color_buffer_float'));
 
@@ -562,6 +567,10 @@ export class WebGLRenderer {
     this._initFbos();
     this._bindCameraInput();
     this.resize();
+  }
+
+  setHoveredCell(cell) {
+    this.hoveredCell = (Number.isInteger(cell) && cell >= 0 && cell < 64) ? cell : -1;
   }
 
   setDomain(isMl, instant = false) {
@@ -1157,6 +1166,40 @@ export class WebGLRenderer {
       synVertCount = mlp.synVertCount;
       pulseView = mlp.pulseView;
       pulseCount = mlp.pulseCount;
+    }
+
+    // Hover linking overlay: highlight hovered 2D tile's cyan cell + paired cortex/L1 target + tether beam.
+    if (this.hoveredCell >= 0) {
+      const c = this.hoveredCell;
+      const target = mixVal > 0.55 ? bufToL1(c) : (64 + c);
+      let nBuf = neuronView;
+      if (mixVal <= 0.55) {
+        this._hoverNeuronBuf.set(neuronView.subarray(0, 128 * 8));
+        nBuf = this._hoverNeuronBuf;
+      }
+      const cOff = c * 8;
+      const tOff = target * 8;
+      nBuf[cOff + 4] = 1.0;
+      nBuf[cOff + 6] = 0; // Cyan
+      nBuf[cOff + 7] = Math.max(nBuf[cOff + 7], 0.115);
+      nBuf[tOff + 4] = 1.0;
+      nBuf[tOff + 6] = 3; // Gold
+      nBuf[tOff + 7] = Math.max(nBuf[tOff + 7], 0.115);
+      neuronView = nBuf;
+
+      const copyVerts = Math.min(synVertCount, 4094);
+      const lBuf = this._hoverLineBuf;
+      if (copyVerts > 0) {
+        lBuf.set(synView.subarray(0, copyVerts * 7), 0);
+      }
+      const o0 = copyVerts * 7;
+      lBuf[o0] = nBuf[cOff]; lBuf[o0 + 1] = nBuf[cOff + 1]; lBuf[o0 + 2] = nBuf[cOff + 2];
+      lBuf[o0 + 3] = 0.22; lBuf[o0 + 4] = 0.88; lBuf[o0 + 5] = 1.0; lBuf[o0 + 6] = 1.0;
+      const o1 = (copyVerts + 1) * 7;
+      lBuf[o1] = nBuf[tOff]; lBuf[o1 + 1] = nBuf[tOff + 1]; lBuf[o1 + 2] = nBuf[tOff + 2];
+      lBuf[o1 + 3] = 1.0; lBuf[o1 + 4] = 0.82; lBuf[o1 + 5] = 0.22; lBuf[o1 + 6] = 1.0;
+      synVertCount = copyVerts + 2;
+      synView = lBuf.subarray(0, synVertCount * 7);
     }
 
     const isRecall = sim.mode() === MODE_RECALL;

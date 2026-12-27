@@ -1,5 +1,5 @@
 import init, { SleepSnn } from './pkg/sleep_snn.js?v=4';
-import { WebGLRenderer } from './webgl_renderer.js?v=11';
+import { WebGLRenderer } from './webgl_renderer.js?v=12';
 
 const MODE_WAKE = 0;
 const MODE_DEEP_SLEEP = 1;
@@ -82,7 +82,7 @@ const DOMAIN_LABELS = {
 };
 
 const CLEAN_DEMO_PATH = [8, 9, 10, 18, 26, 34, 42, 43];
-const WARMUP_PATH = [10, 18, 26, 34];
+const WARMUP_PATH = [10, 18, 26, 34, 42, 43, 44];
 const OVERLOAD_PATHS = [
   [0, 1, 2, 10, 18, 26, 34, 42],
   [7, 15, 14, 22, 21, 29, 37, 45],
@@ -365,6 +365,7 @@ async function boot() {
   let extraPaths = [];
   let recallOverlay = [];
   let activeWalkCell = -1;
+  let hoveredMazeCell = -1;
   let isDrawing = false;
   let lastDrawCell = -1;
   let presetTimers = [];
@@ -642,7 +643,7 @@ async function boot() {
           sim.explore_cell(cell, 0);
           syncModeIndicators();
           syncHudStats();
-          schedule(tick, 180);
+          schedule(tick, 120);
         } else {
           activeWalkCell = -1;
           renderStoryCopy();
@@ -982,7 +983,21 @@ async function boot() {
     canvas.addEventListener('pointercancel', endDraw);
   }
 
+  function bindMazeHover(canvas) {
+    canvas.addEventListener('pointermove', (e) => {
+      const cell = cellFromEvent(canvas, e);
+      hoveredMazeCell = cell;
+      renderer.setHoveredCell(cell);
+    });
+    canvas.addEventListener('pointerleave', () => {
+      hoveredMazeCell = -1;
+      renderer.setHoveredCell(-1);
+    });
+  }
+
   bindMazeInteraction(mazeCanvas);
+  bindMazeHover(mazeCanvas);
+  bindMazeHover(storyMazeCanvas);
 
   function updateSafeInsets() {
     const stageRect = stageEl.getBoundingClientRect();
@@ -1031,6 +1046,10 @@ async function boot() {
     const flashes = new Float32Array(buffer, sim.hipp_cell_flash_ptr(), 64);
     const hues = new Float32Array(buffer, sim.hipp_cell_hue_ptr(), 64);
 
+    let peakCell = -1;
+    let peakFl = 0.42;
+    let peakHue = 0;
+
     for (let i = 0; i < 64; i++) {
       const r = Math.floor(i / GRID_DIM);
       const c = i % GRID_DIM;
@@ -1044,8 +1063,18 @@ async function boot() {
         else if (hueId > 2.5) rgb = '251,191,36';
         else if (hueId > 1.5) rgb = '244,114,182';
         else if (hueId > 0.5) rgb = '192,132,252';
-        ctx.fillStyle = `rgba(${rgb}, ${(fl * 0.62).toFixed(3)})`;
+        ctx.fillStyle = `rgba(${rgb}, ${Math.min(0.86, fl * 0.85).toFixed(3)})`;
         ctx.fillRect(x + 1, y + 1, cellW - 2, cellH - 2);
+        if (fl > 0.28) {
+          ctx.strokeStyle = `rgba(${rgb}, ${Math.min(1, fl).toFixed(3)})`;
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(x + 1.5, y + 1.5, cellW - 3, cellH - 3);
+        }
+        if (fl > peakFl) {
+          peakFl = fl;
+          peakCell = i;
+          peakHue = hueId;
+        }
       }
       ctx.strokeStyle = 'rgba(255,255,255,0.08)';
       ctx.lineWidth = 1;
@@ -1115,6 +1144,38 @@ async function boot() {
       ctx.beginPath();
       ctx.arc(wx, wy, cellW * 0.36, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Fast-forwarding SWR replay comet halo tracking the peak firing cell in real time.
+    if (peakCell >= 0) {
+      const [cx, cy] = centerOf(peakCell);
+      let outerRgb = '56,189,248';
+      if (peakHue > 3.5) outerRgb = '251,113,133';
+      else if (peakHue > 2.5) outerRgb = '251,191,36';
+      else if (peakHue > 1.5) outerRgb = '244,114,182';
+      else if (peakHue > 0.5) outerRgb = '192,132,252';
+      ctx.save();
+      ctx.strokeStyle = `rgba(${outerRgb}, ${Math.min(1, peakFl).toFixed(3)})`;
+      ctx.lineWidth = Math.max(2.2, w * 0.013);
+      ctx.beginPath();
+      ctx.arc(cx, cy, cellW * 0.42, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.95, peakFl * 0.95).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(2.8, cellW * 0.16), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Hover reticle linking the 2D tile directly to its highlighted 3D cyan + gold neuron pair.
+    if (hoveredMazeCell >= 0 && hoveredMazeCell < 64) {
+      const hr = Math.floor(hoveredMazeCell / GRID_DIM);
+      const hc = hoveredMazeCell % GRID_DIM;
+      ctx.save();
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(hc * cellW + 1.5, hr * cellH + 1.5, cellW - 3, cellH - 3);
       ctx.restore();
     }
 
@@ -1214,6 +1275,11 @@ async function boot() {
     setView: (v) => setView(v),
     goToBeat: (idx) => goToBeat(idx),
     setDomain: (isMl, instant = false) => renderer.setDomain(isMl, instant),
+    setHoveredCell: (c) => {
+      hoveredMazeCell = (Number.isInteger(c) && c >= 0 && c < 64) ? c : -1;
+      renderer.setHoveredCell(hoveredMazeCell);
+    },
+    getHoveredCell: () => hoveredMazeCell,
     getNeuronScreenBounds: () => {
       const vp = renderer.lastViewProj;
       const nCount = sim.neuron_count();
