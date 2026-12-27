@@ -1789,6 +1789,14 @@ body.view-story .story-card {
   }
 }
 
+.telemetry-panel [title] {
+  cursor: help;
+}
+
+.telemetry-panel [title]:not(.stat-cell):not(.status-tag) {
+  border-bottom: 1px dotted rgba(255, 255, 255, 0.24);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero-toggle,
   .domain-opt,

@@ -42,6 +42,15 @@ const DOMAIN_LABELS = {
     regimeSleep: '150–250 Hz SWR',
     regimeDisrupted: 'Erratic Static',
     regimeRecall: 'Beta / Gamma',
+    tips: {
+      regime: 'Simulated brainwave: 6 Hz Theta in Wake, 150–250 Hz Sharp-Wave Ripples in Sleep',
+      shortTerm: 'Fast temporary memory stored in the inner blue Hippocampus core',
+      longTerm: 'Slow permanent memory consolidated into the outer gold Neocortex shell',
+      synapses: 'Active plastic links vs. % random daytime clutter',
+      fwdCount: "Fwd SWR: Fast-forward 10x replay copying today's path into long-term cortex",
+      revCount: 'Rev SWR: Backward replay reinforcing the route from goal back to start',
+      prunedCount: 'SHY Pruning: Weak un-replayed noise links scaled down and removed during sleep',
+    },
   },
   ml: {
     subtitle: 'Experience Replay Buffer → Slow-Weight Backbone',
@@ -74,10 +83,19 @@ const DOMAIN_LABELS = {
     phaseSleep: 'Offline Knowledge Distillation',
     phaseDisrupted: 'Noisy Distillation',
     phaseRecall: 'Backbone Eval',
-    regimeWake: '6 Hz Theta (Online)',
-    regimeSleep: '150–250 Hz SWR (Batch)',
+    regimeWake: 'Online Rollout',
+    regimeSleep: '10x Batch Replay',
     regimeDisrupted: 'Gradient Static',
     regimeRecall: 'Inference Wave',
+    tips: {
+      regime: 'Training regime: Live online rollout in Wake, 10x offline mini-batch replay in Sleep',
+      shortTerm: 'Recent state transitions stored in the fast external Experience Replay Buffer',
+      longTerm: 'Knowledge distilled into the slow 4-layer feed-forward MLP weights',
+      synapses: 'Active buffer & model weights vs. % noisy clutter samples',
+      fwdCount: 'Fwd Distill: Mini-batch replay passes distilling transitions into the MLP',
+      revCount: 'Rev TD: Goal-to-start credit-assignment replay passes',
+      prunedCount: 'Weight Decay & Pruning: Low-magnitude clutter weights decayed to zero and dropped',
+    },
   },
 };
 
@@ -452,6 +470,18 @@ async function boot() {
     ui.lblFwdCount.textContent = d.fwdCount;
     ui.lblRevCount.textContent = d.revCount;
     ui.lblPrunedCount.textContent = d.prunedCount;
+    if (d.tips) {
+      ui.lfpRegime.title = d.tips.regime;
+      ui.lblShortTerm.title = d.tips.shortTerm;
+      ui.lblLongTerm.title = d.tips.longTerm;
+      ui.lblSynapses.title = d.tips.synapses;
+      ui.lblFwdCount.title = d.tips.fwdCount;
+      ui.lblRevCount.title = d.tips.revCount;
+      ui.lblPrunedCount.title = d.tips.prunedCount;
+      if (ui.lblFwdCount.parentElement) ui.lblFwdCount.parentElement.title = d.tips.fwdCount;
+      if (ui.lblRevCount.parentElement) ui.lblRevCount.parentElement.title = d.tips.revCount;
+      if (ui.lblPrunedCount.parentElement) ui.lblPrunedCount.parentElement.title = d.tips.prunedCount;
+    }
     ui.legCyan.textContent = d.legCyan;
     ui.legViolet.textContent = d.legViolet;
     ui.legMagenta.textContent = d.legMagenta;
