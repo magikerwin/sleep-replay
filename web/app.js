@@ -12,7 +12,7 @@ const DOMAIN_LABELS = {
     mazeTitle: '8×8 Spatial Maze',
     mazeLegendWake: 'Wake path',
     mazeLegendRecall: 'Cortex recall',
-    mazeHint: 'Drag to write into Hippocampus (RAM)',
+    mazeHint: 'Drag a new route (resets) → then tap Sleep',
     telemetryTitle: 'Memory Telemetry',
     shortTerm: 'Hippocampus (RAM)',
     longTerm: 'Neocortex (SSD)',
@@ -48,7 +48,7 @@ const DOMAIN_LABELS = {
     mazeTitle: '8×8 State Trajectory',
     mazeLegendWake: 'Rollout trace',
     mazeLegendRecall: 'Backbone rollout',
-    mazeHint: 'Drag to push into Experience Replay Buffer',
+    mazeHint: 'Drag a new rollout (resets) → then tap Distill',
     telemetryTitle: 'Model Telemetry',
     shortTerm: 'Experience Replay Buffer',
     longTerm: 'Slow-Weight Backbone',
@@ -386,8 +386,6 @@ async function boot() {
         : 'Crimson static shreds replay!';
     } else if (storyBeat === 0 && sim.mode() === MODE_RECALL) {
       ui.storyMazeCaption.textContent = `Cortex recall stalled: ${sim.recalled_len()}/${primaryPath.length || CLEAN_DEMO_PATH.length}`;
-    } else if (storyBeat === 0 && primaryPath.length >= CLEAN_DEMO_PATH.length && activeWalkCell === -1) {
-      ui.storyMazeCaption.textContent = 'Drag any route to test!';
     } else {
       ui.storyMazeCaption.textContent = copy.mazeCaption;
     }
@@ -526,6 +524,7 @@ async function boot() {
     activeWalkCell = -1;
     ui.presetStatus.textContent = 'Interactive';
     syncModeIndicators();
+    syncHudStats();
   }
 
   // --- Preset Sequences ---
@@ -887,16 +886,10 @@ async function boot() {
 
   function bindMazeInteraction(canvas) {
     canvas.addEventListener('pointerdown', (e) => {
-      cancelPresets();
+      hardReset();
       canvas.setPointerCapture(e.pointerId);
       isDrawing = true;
-      recallOverlay = [];
-      if (sim.mode() !== MODE_WAKE) {
-        sim.set_mode(MODE_WAKE);
-      }
       lastDrawCell = -1;
-      primaryPath = [];
-      extraPaths = [];
       visitMazeCell(cellFromEvent(canvas, e));
       ui.presetStatus.textContent = 'Custom path';
     });
@@ -916,7 +909,6 @@ async function boot() {
   }
 
   bindMazeInteraction(mazeCanvas);
-  bindMazeInteraction(storyMazeCanvas);
 
   function updateSafeInsets() {
     const stageRect = stageEl.getBoundingClientRect();

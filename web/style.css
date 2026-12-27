@@ -1279,7 +1279,8 @@ body.view-story .story-card {
   height: 100%;
   display: block;
   touch-action: none;
-  cursor: crosshair;
+  cursor: default;
+  pointer-events: none;
 }
 
 .story-maze-caption {
