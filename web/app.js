@@ -91,11 +91,12 @@ const OVERLOAD_PATHS = [
 
 const STORY_BEATS = [
   {
-    showMaze: true,
     neuro: {
       step: '1 / 5 · Fast Memory',
       question: "Why can't you keep a memory forever just by seeing it once?",
-      body: 'Walking the maze writes a fast trace into the inner <span class="hl-cyan">Hippocampus (RAM)</span> alongside weak <span class="hl-crimson">daytime noise</span>. The outer <span class="hl-gold">Neocortex (SSD)</span> has learned nothing yet.',
+      body: 'Each tile in the 2D grid maps 1:1 to a <span class="hl-cyan">cyan place cell</span> inside. Walking a route wires them fast plus weak <span class="hl-crimson">noise</span>, while the outer <span class="hl-gold">gold shell</span> stays blank.',
+      mazeTitle: '2D World',
+      mazeCaption: '64 tiles = 64 inner cyan cells',
       action: 'Try Recall Now',
       actionTone: 'is-gold',
       next: 'Next →',
@@ -103,18 +104,21 @@ const STORY_BEATS = [
     ml: {
       step: '1 / 5 · Online Buffer',
       question: 'Why does online learning not generalize from one quick pass?',
-      body: 'A single rollout pushes a fast trace into the inner <span class="hl-cyan">Experience Replay Buffer</span> plus random <span class="hl-crimson">clutter</span>. The outer <span class="hl-gold">Slow-Weight Backbone</span> is still untouched at 0%.',
+      body: 'Each tile maps 1:1 to a <span class="hl-cyan">cyan buffer slot</span> inside. One rollout writes a fast trace plus <span class="hl-crimson">clutter</span>, while the outer <span class="hl-gold">Slow-Weight Backbone</span> stays blank at 0%.',
+      mazeTitle: '2D States',
+      mazeCaption: '64 states = 64 inner buffer nodes',
       action: 'Test Backbone Eval',
       actionTone: 'is-gold',
       next: 'Next →',
     },
   },
   {
-    showMaze: true,
     neuro: {
       step: '2 / 5 · All-Nighter Overload',
       question: 'What happens if you keep cramming without sleeping?',
-      body: 'Four overlapping paths flood the inner <span class="hl-cyan">Hippocampus</span> without consolidation, tangling into a dense <span class="hl-crimson">crimson noise web</span>. Old hubs overwrite each other while <span class="hl-gold">Neocortex</span> stays near 0%.',
+      body: 'Four crossing routes flood the same <span class="hl-cyan">place cells</span> without sleep, tangling into a dense <span class="hl-crimson">crimson noise web</span>. Old hubs overwrite each other while <span class="hl-gold">Neocortex</span> stays near 0%.',
+      mazeTitle: '2D World',
+      mazeCaption: '4 crossing routes → hub clash',
       action: 'Replay Cramming',
       actionTone: '',
       next: 'Next →',
@@ -122,18 +126,21 @@ const STORY_BEATS = [
     ml: {
       step: '2 / 5 · Catastrophic Forgetting',
       question: 'What happens if you fit new data continuously without consolidation?',
-      body: 'Four overlapping rollouts saturate the <span class="hl-cyan">Replay Buffer</span> with <span class="hl-crimson">gradient interference</span>. Hub competition destabilizes early traces while the <span class="hl-gold">Backbone</span> learns nothing.',
+      body: 'Four crossing rollouts saturate the same <span class="hl-cyan">Replay Buffer</span> slots with <span class="hl-crimson">interference</span>. Hub competition erases early traces while the <span class="hl-gold">Backbone</span> learns nothing.',
+      mazeTitle: '2D States',
+      mazeCaption: '4 crossing rollouts → clash',
       action: 'Replay Overload',
       actionTone: '',
       next: 'Next →',
     },
   },
   {
-    showMaze: false,
     neuro: {
       step: '3 / 5 · 10x Sleep Replay (SWR)',
       question: 'How does sleep move a memory from fast RAM to permanent storage?',
-      body: 'During Deep Sleep, 10x <span class="hl-cyan">forward</span> and <span class="hl-magenta">reverse ripples</span> spontaneously replay the path. Forward bursts fire <span class="hl-violet">violet projections</span> outward, slowly wiring <span class="hl-gold">Neocortex (SSD)</span>.',
+      body: 'At 10x speed, <span class="hl-cyan">forward</span> and <span class="hl-magenta">reverse ripples</span> flash across the 2D tiles automatically. Forward waves fire <span class="hl-violet">violet projections</span> outward to wire <span class="hl-gold">Neocortex (SSD)</span>.',
+      mazeTitle: '2D World',
+      mazeCaption: 'Live 10x replay across tiles',
       action: 'Boost Speed (2x)',
       actionTone: 'is-cyan',
       next: 'Next →',
@@ -141,18 +148,21 @@ const STORY_BEATS = [
     ml: {
       step: '3 / 5 · Offline Knowledge Distillation',
       question: 'How does offline replay transfer fast traces into stable weights?',
-      body: 'At 10x speed, <span class="hl-cyan">forward</span> and <span class="hl-magenta">reverse TD</span> bursts sample the buffer autonomously. Forward waves send <span class="hl-violet">distillation pulses</span> outward to train the <span class="hl-gold">Slow-Weight Backbone</span>.',
+      body: 'At 10x speed, <span class="hl-cyan">forward</span> and <span class="hl-magenta">reverse TD</span> bursts sweep across the 2D states automatically. Forward waves send <span class="hl-violet">distillation pulses</span> outward to the <span class="hl-gold">Backbone</span>.',
+      mazeTitle: '2D States',
+      mazeCaption: 'Live 10x batch replay heat',
       action: 'Boost Speed (2x)',
       actionTone: 'is-cyan',
       next: 'Next →',
     },
   },
   {
-    showMaze: false,
     neuro: {
       step: '4 / 5 · Synaptic Pruning (SHY)',
       question: "Why doesn't sleep memorize all the random daytime noise too?",
-      body: 'Global downscaling weakens every synapse during sleep. Replayed pathways stay protected while unused <span class="hl-crimson">noise links</span> fade and are removed in real time.',
+      body: 'Global downscaling weakens every synapse during sleep. Replayed pathways stay bright while unused <span class="hl-crimson">noise links</span> fade below threshold and prune away.',
+      mazeTitle: '2D World',
+      mazeCaption: 'Noise fades · route stays sharp',
       action: 'Test Fragmented Sleep',
       actionTone: '',
       next: 'Next →',
@@ -160,18 +170,21 @@ const STORY_BEATS = [
     ml: {
       step: '4 / 5 · L2 Weight Decay & Pruning',
       question: 'Why does weight decay clean up noise instead of erasing the signal?',
-      body: 'Global multiplicative decay shrinks all fast weights every step. Repeatedly distilled trajectories survive while unused <span class="hl-crimson">clutter weights</span> drop below threshold and prune away.',
+      body: 'Global multiplicative decay shrinks all fast weights every step. Repeatedly distilled trajectories survive while unused <span class="hl-crimson">clutter weights</span> drop out and prune away.',
+      mazeTitle: '2D States',
+      mazeCaption: 'Clutter decays · trace survives',
       action: 'Test Noisy Distillation',
       actionTone: '',
       next: 'Next →',
     },
   },
   {
-    showMaze: true,
     neuro: {
       step: '5 / 5 · Cortex-Only Recall',
       question: 'Did the outer shell actually learn the memory?',
-      body: 'The inner <span class="hl-cyan">Hippocampus</span> is now completely silenced. Only the outer <span class="hl-gold">Neocortex</span> start node is triggered — watch the <span class="hl-gold">dashed golden path</span> prove consolidation.',
+      body: 'The inner <span class="hl-cyan">Hippocampus</span> is now completely silenced. Only the outer <span class="hl-gold">Neocortex</span> start node fires — watch the <span class="hl-gold">dashed golden path</span> prove consolidation.',
+      mazeTitle: '2D World',
+      mazeCaption: 'Dashed gold = outer shell only',
       action: 'Replay Golden Recall',
       actionTone: 'is-gold',
       next: 'Open Lab Sandbox →',
@@ -179,7 +192,9 @@ const STORY_BEATS = [
     ml: {
       step: '5 / 5 · Backbone Evaluation',
       question: 'Can the slow backbone reproduce the trajectory alone?',
-      body: 'The <span class="hl-cyan">Replay Buffer</span> is disconnected. Only the <span class="hl-gold">Slow-Weight Backbone</span> start node fires — watch the <span class="hl-gold">dashed golden rollout</span> confirm distillation.',
+      body: 'The <span class="hl-cyan">Replay Buffer</span> is disconnected. Only the outer <span class="hl-gold">Slow-Weight Backbone</span> start node fires — watch the <span class="hl-gold">dashed golden rollout</span> confirm distillation.',
+      mazeTitle: '2D States',
+      mazeCaption: 'Dashed gold = backbone only',
       action: 'Replay Backbone Eval',
       actionTone: 'is-gold',
       next: 'Open Lab Sandbox →',
@@ -224,8 +239,10 @@ async function boot() {
   const stageEl = document.getElementById('stage-container');
   const glCanvas = document.getElementById('webgl-canvas');
   const mazeCanvas = document.getElementById('maze-canvas');
+  const storyMazeCanvas = document.getElementById('story-maze-canvas');
   const lfpCanvas = document.getElementById('lfp-canvas');
   const mazeCtx = mazeCanvas.getContext('2d');
+  const storyMazeCtx = storyMazeCanvas.getContext('2d');
   const lfpCtx = lfpCanvas.getContext('2d');
 
   // Cache DOM refs once (zero layout queries or innerHTML inside rAF).
@@ -238,6 +255,9 @@ async function boot() {
     viewStory: document.getElementById('view-story'),
     viewLab: document.getElementById('view-lab'),
 
+    storyMazeTitle: document.getElementById('story-maze-title'),
+    storyMazeBadge: document.getElementById('story-maze-badge'),
+    storyMazeCaption: document.getElementById('story-maze-caption'),
     storyStepLabel: document.getElementById('story-step-label'),
     storyDots: document.querySelectorAll('.story-dot'),
     storyQuestion: document.getElementById('story-question'),
@@ -322,6 +342,7 @@ async function boot() {
   let primaryPath = [];
   let extraPaths = [];
   let recallOverlay = [];
+  let activeWalkCell = -1;
   let isDrawing = false;
   let lastDrawCell = -1;
   let presetTimers = [];
@@ -340,7 +361,19 @@ async function boot() {
     const beat = STORY_BEATS[storyBeat];
     const copy = beat[domain];
     const d = DOMAIN_LABELS[domain];
-    document.body.classList.toggle('story-show-maze', beat.showMaze);
+
+    ui.storyMazeTitle.textContent = copy.mazeTitle;
+    if (storyBeat === 3 && sim.noise_disruption()) {
+      ui.storyMazeCaption.textContent = domain === 'ml'
+        ? 'Static shreds batch replay!'
+        : 'Crimson static shreds replay!';
+    } else if (storyBeat === 0 && sim.mode() === MODE_RECALL) {
+      ui.storyMazeCaption.textContent = `Cortex recall stalled: ${sim.recalled_len()}/${primaryPath.length || CLEAN_DEMO_PATH.length}`;
+    } else if (storyBeat === 0 && primaryPath.length >= CLEAN_DEMO_PATH.length && activeWalkCell === -1) {
+      ui.storyMazeCaption.textContent = 'Drag any route to test!';
+    } else {
+      ui.storyMazeCaption.textContent = copy.mazeCaption;
+    }
 
     ui.storyStepLabel.textContent = copy.step;
     ui.storyQuestion.textContent = copy.question;
@@ -466,6 +499,7 @@ async function boot() {
     cancelPresets();
     sim.reset();
     clearAllPaths();
+    activeWalkCell = -1;
     ui.presetStatus.textContent = 'Interactive';
     syncModeIndicators();
   }
@@ -571,12 +605,17 @@ async function boot() {
     const tick = () => {
       if (idx < path.length) {
         const cell = path[idx++];
+        activeWalkCell = cell;
         primaryPath.push(cell);
         sim.explore_cell(cell, noiseBurst);
         syncModeIndicators();
-        schedule(tick, 95);
-      } else if (onDone) {
-        onDone();
+        syncHudStats();
+        schedule(tick, 240);
+      } else {
+        activeWalkCell = -1;
+        renderStoryCopy();
+        syncHudStats();
+        if (onDone) onDone();
       }
     };
     tick();
@@ -769,9 +808,9 @@ async function boot() {
   ui.presetFragmented.addEventListener('click', runFragmentedPreset);
   ui.presetReset.addEventListener('click', hardReset);
 
-  // --- 2D Spatial Maze Pointer Drawing ---
-  function cellFromEvent(e) {
-    const rect = mazeCanvas.getBoundingClientRect();
+  // --- 2D Spatial Maze Pointer Drawing (shared by Lab & Story canvases) ---
+  function cellFromEvent(canvas, e) {
+    const rect = canvas.getBoundingClientRect();
     const x = Math.min(rect.width - 1, Math.max(0, e.clientX - rect.left));
     const y = Math.min(rect.height - 1, Math.max(0, e.clientY - rect.top));
     const col = Math.min(GRID_DIM - 1, Math.floor((x / rect.width) * GRID_DIM));
@@ -792,37 +831,44 @@ async function boot() {
       primaryPath.push(cell);
       sim.explore_cell(cell, 2);
     }
+    activeWalkCell = cell;
     lastDrawCell = cell;
     syncModeIndicators();
+    syncHudStats();
   }
 
-  mazeCanvas.addEventListener('pointerdown', (e) => {
-    cancelPresets();
-    mazeCanvas.setPointerCapture(e.pointerId);
-    isDrawing = true;
-    recallOverlay = [];
-    if (sim.mode() !== MODE_WAKE) {
-      sim.set_mode(MODE_WAKE);
-    }
-    lastDrawCell = -1;
-    // Start a fresh primary trace on new drag unless user wants to extend immediately.
-    primaryPath = [];
-    extraPaths = [];
-    visitMazeCell(cellFromEvent(e));
-    ui.presetStatus.textContent = 'Custom path';
-  });
+  function bindMazeInteraction(canvas) {
+    canvas.addEventListener('pointerdown', (e) => {
+      cancelPresets();
+      canvas.setPointerCapture(e.pointerId);
+      isDrawing = true;
+      recallOverlay = [];
+      if (sim.mode() !== MODE_WAKE) {
+        sim.set_mode(MODE_WAKE);
+      }
+      lastDrawCell = -1;
+      primaryPath = [];
+      extraPaths = [];
+      visitMazeCell(cellFromEvent(canvas, e));
+      ui.presetStatus.textContent = 'Custom path';
+    });
 
-  mazeCanvas.addEventListener('pointermove', (e) => {
-    if (!isDrawing) return;
-    visitMazeCell(cellFromEvent(e));
-  });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!isDrawing) return;
+      visitMazeCell(cellFromEvent(canvas, e));
+    });
 
-  const endDraw = () => {
-    isDrawing = false;
-    lastDrawCell = -1;
-  };
-  mazeCanvas.addEventListener('pointerup', endDraw);
-  mazeCanvas.addEventListener('pointercancel', endDraw);
+    const endDraw = () => {
+      isDrawing = false;
+      lastDrawCell = -1;
+      activeWalkCell = -1;
+    };
+    canvas.addEventListener('pointerup', endDraw);
+    canvas.addEventListener('pointercancel', endDraw);
+  }
+
+  bindMazeInteraction(mazeCanvas);
+  bindMazeInteraction(storyMazeCanvas);
 
   // Keep canvas crisp with ResizeObserver.
   const resizeObserver = new ResizeObserver(() => {
@@ -831,14 +877,14 @@ async function boot() {
   resizeObserver.observe(stageEl);
 
   // --- Draw Helpers (Zero-Copy Views) ---
-  function drawMaze(buffer) {
-    const w = mazeCanvas.width;
-    const h = mazeCanvas.height;
+  function drawMazeTo(ctx, canvas, buffer) {
+    const w = canvas.width;
+    const h = canvas.height;
     const cellW = w / GRID_DIM;
     const cellH = h / GRID_DIM;
 
-    mazeCtx.fillStyle = '#050811';
-    mazeCtx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#050811';
+    ctx.fillRect(0, 0, w, h);
 
     // Zero-copy live place-cell flash heatmap from WASM memory.
     const flashes = new Float32Array(buffer, sim.hipp_cell_flash_ptr(), 64);
@@ -857,12 +903,12 @@ async function boot() {
         else if (hueId > 2.5) rgb = '251,191,36';
         else if (hueId > 1.5) rgb = '244,114,182';
         else if (hueId > 0.5) rgb = '192,132,252';
-        mazeCtx.fillStyle = `rgba(${rgb}, ${(fl * 0.52).toFixed(3)})`;
-        mazeCtx.fillRect(x + 1, y + 1, cellW - 2, cellH - 2);
+        ctx.fillStyle = `rgba(${rgb}, ${(fl * 0.62).toFixed(3)})`;
+        ctx.fillRect(x + 1, y + 1, cellW - 2, cellH - 2);
       }
-      mazeCtx.strokeStyle = 'rgba(255,255,255,0.06)';
-      mazeCtx.lineWidth = 1;
-      mazeCtx.strokeRect(x, y, cellW, cellH);
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x, y, cellW, cellH);
     }
 
     const centerOf = (cell) => [
@@ -873,50 +919,62 @@ async function boot() {
     // Overlapping extra paths (All-Nighter Crash).
     for (const p of extraPaths) {
       if (p.length < 2) continue;
-      mazeCtx.save();
-      mazeCtx.strokeStyle = 'rgba(251, 113, 133, 0.72)';
-      mazeCtx.lineWidth = 2.4;
-      mazeCtx.lineCap = 'round';
-      mazeCtx.lineJoin = 'round';
-      mazeCtx.beginPath();
+      ctx.save();
+      ctx.strokeStyle = 'rgba(251, 113, 133, 0.78)';
+      ctx.lineWidth = Math.max(2, w * 0.011);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
       p.forEach((cell, idx) => {
         const [px, py] = centerOf(cell);
-        if (idx === 0) mazeCtx.moveTo(px, py);
-        else mazeCtx.lineTo(px, py);
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
       });
-      mazeCtx.stroke();
-      mazeCtx.restore();
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Primary daytime Wake path (solid cyan).
     if (primaryPath.length >= 1) {
-      mazeCtx.save();
-      mazeCtx.strokeStyle = '#38bdf8';
-      mazeCtx.lineWidth = 3.2;
-      mazeCtx.lineCap = 'round';
-      mazeCtx.lineJoin = 'round';
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = Math.max(2.6, w * 0.015);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       if (primaryPath.length >= 2) {
-        mazeCtx.beginPath();
+        ctx.beginPath();
         primaryPath.forEach((cell, idx) => {
           const [px, py] = centerOf(cell);
-          if (idx === 0) mazeCtx.moveTo(px, py);
-          else mazeCtx.lineTo(px, py);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
         });
-        mazeCtx.stroke();
+        ctx.stroke();
       }
       const [sx, sy] = centerOf(primaryPath[0]);
-      mazeCtx.fillStyle = '#38bdf8';
-      mazeCtx.beginPath();
-      mazeCtx.arc(sx, sy, 5, 0, Math.PI * 2);
-      mazeCtx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(sx, sy, Math.max(4, w * 0.022), 0, Math.PI * 2);
+      ctx.fill();
       if (primaryPath.length > 1) {
         const [ex, ey] = centerOf(primaryPath[primaryPath.length - 1]);
-        mazeCtx.fillStyle = '#f472b6';
-        mazeCtx.beginPath();
-        mazeCtx.arc(ex, ey, 4.5, 0, Math.PI * 2);
-        mazeCtx.fill();
+        ctx.fillStyle = '#f472b6';
+        ctx.beginPath();
+        ctx.arc(ex, ey, Math.max(3.6, w * 0.02), 0, Math.PI * 2);
+        ctx.fill();
       }
-      mazeCtx.restore();
+      ctx.restore();
+    }
+
+    // Glowing walker ring highlights the active tile being walked/drawn right now.
+    if (activeWalkCell >= 0 && activeWalkCell < 64) {
+      const [wx, wy] = centerOf(activeWalkCell);
+      ctx.save();
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = Math.max(2, w * 0.012);
+      ctx.beginPath();
+      ctx.arc(wx, wy, cellW * 0.36, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Cortex-Only Recall overlay (dashed amber gold).
@@ -924,30 +982,30 @@ async function boot() {
     if (rLen > 0) {
       const rSeq = new Uint8Array(buffer, sim.recalled_ptr(), rLen);
       recallOverlay = Array.from(rSeq);
-      mazeCtx.save();
-      mazeCtx.strokeStyle = '#fbbf24';
-      mazeCtx.lineWidth = 2.8;
-      mazeCtx.setLineDash([6, 4]);
-      mazeCtx.lineCap = 'round';
-      mazeCtx.lineJoin = 'round';
+      ctx.save();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = Math.max(2.4, w * 0.013);
+      ctx.setLineDash([Math.max(4, w * 0.026), Math.max(3, w * 0.018)]);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       if (rLen >= 2) {
-        mazeCtx.beginPath();
+        ctx.beginPath();
         for (let i = 0; i < rLen; i++) {
           const [px, py] = centerOf(rSeq[i]);
-          if (i === 0) mazeCtx.moveTo(px, py);
-          else mazeCtx.lineTo(px, py);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
         }
-        mazeCtx.stroke();
+        ctx.stroke();
       }
-      mazeCtx.setLineDash([]);
+      ctx.setLineDash([]);
       for (let i = 0; i < rLen; i++) {
         const [px, py] = centerOf(rSeq[i]);
-        mazeCtx.fillStyle = '#fbbf24';
-        mazeCtx.beginPath();
-        mazeCtx.arc(px, py, 3.2, 0, Math.PI * 2);
-        mazeCtx.fill();
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(2.6, w * 0.015), 0, Math.PI * 2);
+        ctx.fill();
       }
-      mazeCtx.restore();
+      ctx.restore();
     }
   }
 
@@ -1044,15 +1102,41 @@ async function boot() {
       const expectedLen = primaryPath.length || 0;
       if (expectedLen > 0) {
         const ok = recalledCount >= expectedLen;
-        ui.mazeRecallStatus.textContent = `${recalledCount}/${expectedLen} ${ok ? 'Consolidated' : 'Partial'}`;
-        ui.mazeRecallStatus.className = ok ? 'status-tag status-gold' : 'status-tag status-crimson';
+        const label = `${recalledCount}/${expectedLen} ${ok ? 'Consolidated' : 'Partial'}`;
+        const cls = ok ? 'status-tag status-gold' : 'status-tag status-crimson';
+        ui.mazeRecallStatus.textContent = label;
+        ui.mazeRecallStatus.className = cls;
+        ui.storyMazeBadge.textContent = ok ? `${recalledCount}/${expectedLen} Gold` : `${recalledCount}/${expectedLen} Only`;
+        ui.storyMazeBadge.className = cls;
       } else {
         ui.mazeRecallStatus.textContent = `${recalledCount} recalled`;
         ui.mazeRecallStatus.className = 'status-tag status-gold';
+        ui.storyMazeBadge.textContent = `${recalledCount} recalled`;
+        ui.storyMazeBadge.className = 'status-tag status-gold';
       }
-    } else if (primaryPath.length > 0 && extraPaths.length === 0) {
+      if (storyBeat === 0 && currentView === 'story') {
+        ui.storyMazeCaption.textContent = `Cortex recall stalled: ${recalledCount}/${primaryPath.length || CLEAN_DEMO_PATH.length}`;
+      }
+    } else if (extraPaths.length > 0) {
+      ui.mazeRecallStatus.textContent = 'Overloaded';
+      ui.mazeRecallStatus.className = 'status-tag status-crimson';
+      ui.storyMazeBadge.textContent = 'Overloaded';
+      ui.storyMazeBadge.className = 'status-tag status-crimson';
+    } else if (mode === MODE_DEEP_SLEEP) {
+      if (t[11] > 0.5) {
+        ui.storyMazeBadge.textContent = 'Static!';
+        ui.storyMazeBadge.className = 'status-tag status-crimson';
+      } else {
+        ui.storyMazeBadge.textContent = '10x Replay';
+        ui.storyMazeBadge.className = 'status-tag status-violet';
+      }
+    } else if (primaryPath.length > 0) {
       ui.mazeRecallStatus.textContent = `${primaryPath.length} cells`;
       ui.mazeRecallStatus.className = 'status-tag status-cyan';
+      ui.storyMazeBadge.textContent = activeWalkCell >= 0
+        ? `Step ${primaryPath.length}/${CLEAN_DEMO_PATH.length}`
+        : `${primaryPath.length} tiles`;
+      ui.storyMazeBadge.className = 'status-tag status-cyan';
     }
   }
 
@@ -1072,7 +1156,11 @@ async function boot() {
     const buffer = wasmMemory.buffer;
 
     renderer.render(sim, wasmMemory, dt);
-    drawMaze(buffer);
+    if (currentView === 'story') {
+      drawMazeTo(storyMazeCtx, storyMazeCanvas, buffer);
+    } else {
+      drawMazeTo(mazeCtx, mazeCanvas, buffer);
+    }
 
     const t = new Float32Array(buffer, sim.telemetry_ptr(), sim.telemetry_len());
     const mode = Math.round(t[10]);
