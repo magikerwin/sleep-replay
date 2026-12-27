@@ -545,6 +545,20 @@ async function boot() {
     ui.mazeRecallStatus.className = 'status-tag';
   }
 
+  function computeRecallAccuracy(expected, recalled) {
+    const total = expected.length;
+    if (total === 0) {
+      return { matched: 0, total: 0, pct: 0, status: 'Corrupted' };
+    }
+    let matched = 0;
+    for (let i = 0; i < total; i++) {
+      if (i < recalled.length && recalled[i] === expected[i]) matched++;
+    }
+    const pct = Math.round((matched / total) * 100);
+    const status = pct >= 85 ? 'Consolidated' : pct >= 40 ? 'Partial' : 'Corrupted';
+    return { matched, total, pct, status };
+  }
+
   function triggerRecall() {
     cancelPresets();
     const startCell = primaryPath.length > 0 ? primaryPath[0] : 0;
@@ -1209,34 +1223,111 @@ async function boot() {
       ctx.restore();
     }
 
-    // Cortex-Only Recall overlay (dashed amber gold).
+    // Cortex-Only Recall overlay: golden lock-in (Consolidated) vs crimson glitch/missed X markers (Corrupted/Partial).
+    const modeNow = sim.mode();
     const rLen = sim.recalled_len();
-    if (rLen > 0) {
-      const rSeq = new Uint8Array(buffer, sim.recalled_ptr(), rLen);
-      recallOverlay = Array.from(rSeq);
+    recallOverlay = rLen > 0 ? Array.from(new Uint8Array(buffer, sim.recalled_ptr(), rLen)) : [];
+    const acc = (modeNow === MODE_RECALL && primaryPath.length > 1)
+      ? computeRecallAccuracy(primaryPath, recallOverlay)
+      : null;
+
+    if (acc && acc.pct >= 85) {
+      // Consolidated success: soft golden lock-in fill on every matched tile.
       ctx.save();
-      ctx.strokeStyle = '#fbbf24';
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+      for (let i = 0; i < recallOverlay.length; i++) {
+        const cell = recallOverlay[i];
+        const r = Math.floor(cell / GRID_DIM);
+        const c = cell % GRID_DIM;
+        ctx.fillRect(c * cellW + 1.5, r * cellH + 1.5, cellW - 3, cellH - 3);
+      }
+      ctx.restore();
+    } else if (acc) {
+      // Corrupted / Partial failure: missed path tiles with crimson glitch fill + X markers.
+      const frameBucket = Math.floor(performance.now() / 160);
+      ctx.save();
+      // 3 deterministic flickering crimson false-recall static tiles.
+      for (let k = 0; k < 3; k++) {
+        const gc = (primaryPath[0] * 13 + frameBucket * 17 + k * 23) & 63;
+        const gr = Math.floor(gc / GRID_DIM);
+        const gx = gc % GRID_DIM;
+        ctx.fillStyle = 'rgba(251, 113, 133, 0.19)';
+        ctx.fillRect(gx * cellW + 1.5, gr * cellH + 1.5, cellW - 3, cellH - 3);
+        ctx.strokeStyle = 'rgba(251, 113, 133, 0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(gx * cellW + 2, gr * cellH + 2, cellW - 4, cellH - 4);
+      }
+      // Missed original path tiles marked with crimson tint + X.
+      ctx.lineCap = 'round';
+      for (let i = 0; i < primaryPath.length; i++) {
+        if (i < recallOverlay.length && recallOverlay[i] === primaryPath[i]) continue;
+        const cell = primaryPath[i];
+        const r = Math.floor(cell / GRID_DIM);
+        const c = cell % GRID_DIM;
+        ctx.fillStyle = 'rgba(251, 113, 133, 0.22)';
+        ctx.fillRect(c * cellW + 1.5, r * cellH + 1.5, cellW - 3, cellH - 3);
+        const [mx, my] = centerOf(cell);
+        const arm = cellW * 0.20;
+        ctx.strokeStyle = 'rgba(251, 113, 133, 0.90)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(mx - arm, my - arm);
+        ctx.lineTo(mx + arm, my + arm);
+        ctx.moveTo(mx + arm, my - arm);
+        ctx.lineTo(mx - arm, my + arm);
+        ctx.stroke();
+      }
+      // Broken dashed crimson fragment branching off the stalled node.
+      const stallCell = recallOverlay.length > 0 ? recallOverlay[recallOverlay.length - 1] : primaryPath[0];
+      const [sx, sy] = centerOf(stallCell);
+      const strayCell = (stallCell + 9 + (frameBucket & 3)) & 63;
+      const [tx, ty] = centerOf(strayCell);
+      ctx.strokeStyle = 'rgba(251, 113, 133, 0.85)';
+      ctx.lineWidth = Math.max(1.8, w * 0.011);
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(sx, sy, cellW * 0.34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (recallOverlay.length > 0) {
+      const isOk = !acc || acc.pct >= 85;
+      ctx.save();
+      if (acc && isOk) {
+        ctx.shadowColor = 'rgba(251, 191, 36, 0.55)';
+        ctx.shadowBlur = 8;
+      }
+      ctx.strokeStyle = isOk ? '#fbbf24' : '#fb7185';
       ctx.lineWidth = Math.max(2.4, w * 0.013);
       ctx.setLineDash([Math.max(4, w * 0.026), Math.max(3, w * 0.018)]);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      if (rLen >= 2) {
+      if (recallOverlay.length >= 2) {
         ctx.beginPath();
-        for (let i = 0; i < rLen; i++) {
-          const [px, py] = centerOf(rSeq[i]);
+        for (let i = 0; i < recallOverlay.length; i++) {
+          const [px, py] = centerOf(recallOverlay[i]);
           if (i === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         }
         ctx.stroke();
       }
       ctx.setLineDash([]);
-      for (let i = 0; i < rLen; i++) {
-        const [px, py] = centerOf(rSeq[i]);
-        ctx.fillStyle = '#fbbf24';
+      for (let i = 0; i < recallOverlay.length; i++) {
+        const [px, py] = centerOf(recallOverlay[i]);
+        ctx.fillStyle = isOk ? '#fbbf24' : '#fb7185';
         ctx.beginPath();
         ctx.arc(px, py, Math.max(2.6, w * 0.015), 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.shadowBlur = 0;
       ctx.restore();
     }
   }
@@ -1295,6 +1386,7 @@ async function boot() {
         revReplays: t[6],
         pruned: t[7],
         recalled,
+        recallAccuracy: computeRecallAccuracy(primaryPath, recalled),
         primaryPath: [...primaryPath],
         floatFbo: renderer.activeFloatFbo,
         domainMix: renderer.domainMix,
@@ -1395,9 +1487,11 @@ async function boot() {
       ui.storyNoiseVal.textContent = `${ltPct}%`;
       ui.storyNoiseVal.className = 'story-stat-v num color-gold';
     } else if (storyBeat === 4) {
-      ui.storyStLbl.textContent = isMl ? 'Model Eval' : 'Outer Recall';
-      ui.storyStVal.textContent = `${recalledCount}/${expLen}`;
-      ui.storyStVal.className = 'story-stat-v num color-gold';
+      const rSeqNow = recalledCount > 0 ? Array.from(new Uint8Array(buffer, sim.recalled_ptr(), recalledCount)) : [];
+      const b4Acc = computeRecallAccuracy(primaryPath.length > 0 ? primaryPath : CLEAN_DEMO_PATH, rSeqNow);
+      ui.storyStLbl.textContent = isMl ? 'Eval Acc' : 'Recall Acc';
+      ui.storyStVal.textContent = `${b4Acc.pct}%`;
+      ui.storyStVal.className = b4Acc.pct >= 85 ? 'story-stat-v num color-gold' : 'story-stat-v num color-crimson';
       ui.storyLtLbl.textContent = slowLbl;
       ui.storyLtVal.textContent = `${ltPct}%`;
       ui.storyLtVal.className = 'story-stat-v num color-gold';
@@ -1423,28 +1517,36 @@ async function boot() {
     if (mode === MODE_RECALL) {
       const expectedLen = primaryPath.length || 0;
       if (expectedLen > 0) {
-        const ok = recalledCount >= expectedLen;
-        const label = `${recalledCount}/${expectedLen} ${ok ? 'Consolidated' : 'Partial'}`;
+        const rSeqNow = recalledCount > 0 ? Array.from(new Uint8Array(buffer, sim.recalled_ptr(), recalledCount)) : [];
+        const acc = computeRecallAccuracy(primaryPath, rSeqNow);
+        const ok = acc.pct >= 85;
         const cls = ok ? 'status-tag status-gold' : 'status-tag status-crimson';
-        ui.mazeRecallStatus.textContent = label;
+        ui.mazeRecallStatus.textContent = `${acc.pct}% · ${acc.status}`;
         ui.mazeRecallStatus.className = cls;
-        ui.storyMazeBadge.textContent = ok ? `${recalledCount}/${expectedLen} Gold` : `${recalledCount}/${expectedLen} Only`;
+        ui.mazeHint.textContent = ok
+          ? `Recall Accuracy: ${acc.pct}% (${acc.matched}/${acc.total} Consolidated)`
+          : `Recall Accuracy: ${acc.pct}% (${acc.matched}/${acc.total} ${acc.status} — needs sleep)`;
+        ui.storyMazeBadge.textContent = ok ? `${acc.pct}% Lock` : `${acc.pct}% Crash`;
         ui.storyMazeBadge.className = cls;
+        if (storyBeat === 1 && currentView === 'story') {
+          ui.storyMazeCaption.textContent = `Recall: ${acc.pct}% (${acc.status})`;
+        } else if (storyBeat === 4 && currentView === 'story') {
+          ui.storyMazeCaption.textContent = `Recall: ${acc.pct}% (${acc.matched}/${acc.total} ${acc.status})`;
+        }
       } else {
         ui.mazeRecallStatus.textContent = `${recalledCount} recalled`;
         ui.mazeRecallStatus.className = 'status-tag status-gold';
         ui.storyMazeBadge.textContent = `${recalledCount} recalled`;
         ui.storyMazeBadge.className = 'status-tag status-gold';
       }
-      if (storyBeat === 1 && currentView === 'story') {
-        ui.storyMazeCaption.textContent = `Cortex recall stalled: ${recalledCount}/${primaryPath.length || OVERLOAD_PATHS[0].length}`;
-      }
     } else if (extraPaths.length > 0) {
+      ui.mazeHint.textContent = DOMAIN_LABELS[domain].mazeHint;
       ui.mazeRecallStatus.textContent = 'Overloaded';
       ui.mazeRecallStatus.className = 'status-tag status-crimson';
       ui.storyMazeBadge.textContent = 'Overloaded';
       ui.storyMazeBadge.className = 'status-tag status-crimson';
     } else if (mode === MODE_DEEP_SLEEP) {
+      ui.mazeHint.textContent = DOMAIN_LABELS[domain].mazeHint;
       if (t[11] > 0.5) {
         ui.storyMazeBadge.textContent = 'Static!';
         ui.storyMazeBadge.className = 'status-tag status-crimson';
@@ -1453,6 +1555,7 @@ async function boot() {
         ui.storyMazeBadge.className = 'status-tag status-violet';
       }
     } else if (primaryPath.length > 0) {
+      ui.mazeHint.textContent = DOMAIN_LABELS[domain].mazeHint;
       ui.mazeRecallStatus.textContent = `${primaryPath.length} cells`;
       ui.mazeRecallStatus.className = 'status-tag status-cyan';
       if (storyBeat === 0 && currentView === 'story') {
@@ -1465,6 +1568,8 @@ async function boot() {
           : `${primaryPath.length} tiles`;
       }
       ui.storyMazeBadge.className = 'status-tag status-cyan';
+    } else {
+      ui.mazeHint.textContent = DOMAIN_LABELS[domain].mazeHint;
     }
   }
 
