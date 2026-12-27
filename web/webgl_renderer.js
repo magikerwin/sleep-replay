@@ -234,7 +234,7 @@ precision highp float;
 in vec4 vColor;
 out vec4 fragColor;
 void main() {
-  fragColor = vec4(vColor.rgb * vColor.a, vColor.a);
+  fragColor = vec4(vColor.rgb * (vColor.a * 1.35), vColor.a);
 }`;
 
 const NEURON_VS = `#version 300 es
@@ -303,18 +303,18 @@ void main() {
   float ndotv = clamp(dot(n, v), 0.0, 1.0);
   float fresnel = pow(1.0 - ndotv, mix(2.2, 3.2, uDomainMix));
 
-  vec3 neuroRest = mix(vec3(0.18, 0.62, 0.92), vec3(0.92, 0.66, 0.18), vLayer);
+  vec3 neuroRest = mix(vec3(0.22, 0.72, 0.98), vec3(0.98, 0.74, 0.22), vLayer);
   vec3 aiRest = mix(vec3(0.12, 0.78, 0.98), vec3(0.98, 0.74, 0.24), vLayer);
   vec3 baseCol = mix(neuroRest, aiRest, uDomainMix);
   vec3 flashCol = palette(vHue);
   vec3 coreCol = mix(baseCol, flashCol, clamp(vFlash * 1.15, 0.0, 1.0));
 
   vec3 keyDir = normalize(vec3(0.4, 0.8, 0.5));
-  float light = mix(0.35, 0.42, uDomainMix) + 0.65 * clamp(dot(n, keyDir), 0.0, 1.0);
+  float light = mix(0.50, 0.54, uDomainMix) + 0.55 * clamp(dot(n, keyDir), 0.0, 1.0);
   vec3 halfVec = normalize(keyDir + v);
   float spec = pow(clamp(dot(n, halfVec), 0.0, 1.0), 28.0) * 0.55 * uDomainMix;
-  float emissive = 0.15 + 0.35 * vNormV + 2.65 * vFlash;
-  vec3 rgb = coreCol * (light * 0.65 + fresnel * mix(0.85, 1.05, uDomainMix)) * emissive;
+  float emissive = 0.44 + 0.42 * vNormV + 2.75 * vFlash;
+  vec3 rgb = coreCol * (light * 0.72 + fresnel * mix(0.95, 1.15, uDomainMix)) * emissive;
   rgb += vec3(0.82, 0.94, 1.0) * spec * (0.4 + vFlash);
   rgb += vec3(0.95, 0.97, 1.0) * pow(vFlash, 2.2) * 0.85;
 
@@ -439,7 +439,7 @@ void main() {
   voidBg += vec3(0.22, 0.74, 0.97) * dotGrid;
 
   vec3 hdr = scene + bloom * uBloomStrength;
-  vec3 mapped = acesToneMap(hdr * 1.08);
+  vec3 mapped = pow(acesToneMap(hdr * 1.18), vec3(1.0 / 1.38));
   vec2 centered = vUv - 0.5;
   float vig = 1.0 - dot(centered, centered) * 0.42;
   vec3 finalCol = mix(voidBg, mapped * vig, clamp(length(mapped) * 12.0, 0.0, 1.0));
@@ -925,25 +925,25 @@ export class WebGLRenderer {
 
     if (neuroAlpha > 0.01) {
       gl.bindVertexArray(this.vaoInnerWire);
-      gl.uniform4f(this.locWire.uColor, 0.22, 0.74, 0.97, (isRecall ? 0.018 : 0.055) * neuroAlpha);
+      gl.uniform4f(this.locWire.uColor, 0.22, 0.74, 0.97, (isRecall ? 0.04 : 0.14) * neuroAlpha);
       gl.drawArrays(gl.LINES, 0, this.innerWireCount);
 
       gl.bindVertexArray(this.vaoOuterWire);
-      gl.uniform4f(this.locWire.uColor, 0.98, 0.75, 0.14, (isRecall ? 0.08 : 0.042) * neuroAlpha);
+      gl.uniform4f(this.locWire.uColor, 0.98, 0.75, 0.14, (isRecall ? 0.16 : 0.10) * neuroAlpha);
       gl.drawArrays(gl.LINES, 0, this.outerWireCount);
     }
 
     if (aiAlpha > 0.01) {
       gl.bindVertexArray(this.tensorLow.vao);
-      gl.uniform4f(this.locWire.uColor, 0.22, 0.78, 0.98, (isRecall ? 0.05 : 0.16) * aiAlpha);
+      gl.uniform4f(this.locWire.uColor, 0.22, 0.78, 0.98, (isRecall ? 0.08 : 0.24) * aiAlpha);
       gl.drawArrays(gl.LINES, 0, this.tensorLow.count);
 
       gl.bindVertexArray(this.tensorHigh.vao);
-      gl.uniform4f(this.locWire.uColor, 0.98, 0.75, 0.14, (isRecall ? 0.24 : 0.14) * aiAlpha);
+      gl.uniform4f(this.locWire.uColor, 0.98, 0.75, 0.14, (isRecall ? 0.30 : 0.22) * aiAlpha);
       gl.drawArrays(gl.LINES, 0, this.tensorHigh.count);
 
       gl.bindVertexArray(this.tensorPillars.vao);
-      gl.uniform4f(this.locWire.uColor, 0.75, 0.52, 0.99, (isRecall ? 0.06 : 0.18) * aiAlpha);
+      gl.uniform4f(this.locWire.uColor, 0.75, 0.52, 0.99, (isRecall ? 0.10 : 0.24) * aiAlpha);
       gl.drawArrays(gl.LINES, 0, this.tensorPillars.count);
     }
 

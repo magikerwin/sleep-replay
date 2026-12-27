@@ -1,5 +1,5 @@
 import init, { SleepSnn } from './pkg/sleep_snn.js?v=3';
-import { WebGLRenderer } from './webgl_renderer.js?v=5';
+import { WebGLRenderer } from './webgl_renderer.js?v=6';
 
 const MODE_WAKE = 0;
 const MODE_DEEP_SLEEP = 1;
@@ -625,24 +625,30 @@ async function boot() {
   function animateWarmupPath() {
     hardReset();
     const path = WARMUP_PATH;
-    let idx = 0;
-    const tick = () => {
-      if (idx < path.length) {
-        const cell = path[idx++];
-        activeWalkCell = cell;
-        primaryPath.push(cell);
-        // Zero daytime noise on Beat 1 so cold readers see a calm, clean map first.
-        sim.explore_cell(cell, 0);
-        syncModeIndicators();
-        syncHudStats();
-        schedule(tick, 180);
-      } else {
-        activeWalkCell = -1;
-        renderStoryCopy();
-        syncHudStats();
-      }
+    const pulseWave = (firstPass) => {
+      let idx = 0;
+      const tick = () => {
+        if (idx < path.length) {
+          const cell = path[idx++];
+          activeWalkCell = cell;
+          if (firstPass) {
+            primaryPath.push(cell);
+          }
+          // Zero daytime noise on Beat 1 so cold readers see a calm, clean map first.
+          sim.explore_cell(cell, 0);
+          syncModeIndicators();
+          syncHudStats();
+          schedule(tick, 180);
+        } else {
+          activeWalkCell = -1;
+          renderStoryCopy();
+          syncHudStats();
+          schedule(() => pulseWave(false), 2200);
+        }
+      };
+      tick();
     };
-    tick();
+    pulseWave(true);
   }
 
   function animateCleanPathToWake(noiseBurst = 3, onDone = null) {
