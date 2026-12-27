@@ -410,6 +410,11 @@ export class WebGLRenderer {
     this.bloomW = 1;
     this.bloomH = 1;
 
+    // Safe unobstructed viewport insets (CSS px) for Story/mobile framing.
+    this.safeTopPx = 0;
+    this.safeBottomPx = 0;
+    this.lastViewProj = new Float32Array(16);
+
     // Check HDR float color buffer extension (optional; graceful RGBA8 fallback).
     this.hasFloatFbo = Boolean(gl.getExtension('EXT_color_buffer_float'));
 
@@ -704,6 +709,11 @@ export class WebGLRenderer {
     }
   }
 
+  setSafeInsets(topPx, bottomPx) {
+    this.safeTopPx = Math.max(0, topPx || 0);
+    this.safeBottomPx = Math.max(0, bottomPx || 0);
+  }
+
   render(sim, wasmMemory, frameDtSec) {
     const gl = this.gl;
     const dt = Math.min(0.05, Math.max(0.001, frameDtSec));
@@ -715,10 +725,27 @@ export class WebGLRenderer {
     }
     this.distance += (this.targetDistance - this.distance) * Math.min(1.0, dt * 8.0);
 
-    // Frame the full outer golden shell comfortably on portrait viewports (9:16 Shorts / mobile).
-    const aspect = this.width / this.height;
-    const distScale = Math.max(1.0, 1.02 / Math.max(aspect, 0.35));
-    const dist = this.distance * distScale;
+    // Frame the full outer golden shell inside the unobstructed region between
+    // the top header and the bottom Story card / mobile controls.
+    const cssW = Math.max(1, this.canvas.clientWidth || this.width);
+    const cssH = Math.max(1, this.canvas.clientHeight || this.height);
+    const aspect = cssW / cssH;
+    const topPx = Math.min(this.safeTopPx, cssH * 0.42);
+    const bottomPx = Math.min(this.safeBottomPx, cssH * 0.56);
+    const visibleH = Math.max(cssH * 0.24, cssH - topPx - bottomPx);
+    const visibleCenterY = topPx + visibleH * 0.5;
+    const ndcOffsetY = 1.0 - (2.0 * visibleCenterY) / cssH;
+
+    const fovRad = (46 * Math.PI) / 180;
+    const tanHalfY = Math.tan(fovRad * 0.5);
+    const spherePadRadius = 2.55;
+    const tanHalfSafeY = tanHalfY * Math.max(0.24, visibleH / cssH);
+    const sinHalfSafeY = tanHalfSafeY / Math.hypot(1.0, tanHalfSafeY);
+    const tanHalfW = tanHalfY * Math.max(0.35, aspect);
+    const sinHalfW = tanHalfW / Math.hypot(1.0, tanHalfW);
+    const minFitDist = Math.max(spherePadRadius / sinHalfSafeY, spherePadRadius / sinHalfW);
+    const autoScale = Math.max(1.0, minFitDist / 6.2);
+    const dist = this.distance * autoScale;
 
     const cp = Math.cos(this.pitch);
     const camPos = [
@@ -729,7 +756,10 @@ export class WebGLRenderer {
     const target = [0, 0, 0];
     const up = [0, 1, 0];
     const view = mat4LookAt(camPos, target, up);
-    const proj = mat4Perspective((46 * Math.PI) / 180, aspect, 0.2, 40.0);
+    const proj = mat4Perspective(fovRad, aspect, 0.2, 40.0);
+    // Oblique lens shift moves (0,0,0) vertically into the open safe zone
+    // without tilting the camera or distorting spherical symmetry.
+    proj[9] = -ndcOffsetY;
 
     // viewProj = proj * view (column-major).
     const vp = new Float32Array(16);
@@ -742,6 +772,7 @@ export class WebGLRenderer {
           proj[3 * 4 + r] * view[c * 4 + 3];
       }
     }
+    this.lastViewProj.set(vp);
 
     const camRight = [view[0], view[4], view[8]];
     const camUp = [view[1], view[5], view[9]];

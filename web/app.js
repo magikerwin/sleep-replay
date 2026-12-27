@@ -1,5 +1,5 @@
 import init, { SleepSnn } from './pkg/sleep_snn.js?v=2';
-import { WebGLRenderer } from './webgl_renderer.js?v=3';
+import { WebGLRenderer } from './webgl_renderer.js?v=4';
 
 const MODE_WAKE = 0;
 const MODE_DEEP_SLEEP = 1;
@@ -264,6 +264,11 @@ async function boot() {
     btnShorts: document.getElementById('btn-shorts-toggle'),
     viewStory: document.getElementById('view-story'),
     viewLab: document.getElementById('view-lab'),
+    topbar: document.querySelector('.hud-topbar'),
+    upperRow: document.querySelector('.hud-upper-row'),
+    bottomRow: document.querySelector('.hud-bottom-row'),
+    dockPanel: document.querySelector('.dock-panel'),
+    storyCard: document.getElementById('story-card'),
 
     storyMazeTitle: document.getElementById('story-maze-title'),
     storyMazeBadge: document.getElementById('story-maze-badge'),
@@ -653,7 +658,10 @@ async function boot() {
     if (isStory) {
       renderStoryCopy();
     }
-    requestAnimationFrame(() => renderer.resize());
+    requestAnimationFrame(() => {
+      renderer.resize();
+      updateSafeInsets();
+    });
   }
 
   function goToBeat(idx) {
@@ -706,7 +714,10 @@ async function boot() {
       syncModeIndicators();
     }
     syncHudStats();
-    requestAnimationFrame(() => renderer.resize());
+    requestAnimationFrame(() => {
+      renderer.resize();
+      updateSafeInsets();
+    });
   }
 
   function handleStoryAction() {
@@ -784,7 +795,10 @@ async function boot() {
     const active = document.body.classList.toggle('shorts-mode');
     ui.btnShorts.setAttribute('aria-pressed', String(active));
     ui.btnShorts.textContent = active ? '✕ Exit 9:16 Mode' : '📱 9:16 Shorts Mode';
-    requestAnimationFrame(() => renderer.resize());
+    requestAnimationFrame(() => {
+      renderer.resize();
+      updateSafeInsets();
+    });
   });
 
   ui.modeWake.addEventListener('click', () => {
@@ -883,11 +897,38 @@ async function boot() {
   bindMazeInteraction(mazeCanvas);
   bindMazeInteraction(storyMazeCanvas);
 
-  // Keep canvas crisp with ResizeObserver.
+  function updateSafeInsets() {
+    const stageRect = stageEl.getBoundingClientRect();
+    let topPx = 0;
+    let bottomPx = 0;
+    if (ui.topbar) {
+      topPx = Math.max(0, ui.topbar.getBoundingClientRect().bottom - stageRect.top);
+    }
+    if (currentView === 'story' && ui.storyCard && getComputedStyle(ui.storyCard).display !== 'none') {
+      bottomPx = Math.max(0, stageRect.bottom - ui.storyCard.getBoundingClientRect().top);
+    } else if (stageRect.width <= 820 || document.body.classList.contains('shorts-mode')) {
+      if (ui.upperRow && getComputedStyle(ui.upperRow).display !== 'none') {
+        topPx = Math.max(topPx, ui.upperRow.getBoundingClientRect().bottom - stageRect.top);
+      }
+      if (ui.bottomRow && getComputedStyle(ui.bottomRow).display !== 'none') {
+        bottomPx = Math.max(0, stageRect.bottom - ui.bottomRow.getBoundingClientRect().top);
+      }
+    } else if (ui.dockPanel && getComputedStyle(ui.dockPanel).display !== 'none') {
+      bottomPx = Math.max(0, stageRect.bottom - ui.dockPanel.getBoundingClientRect().top);
+    }
+    renderer.setSafeInsets(topPx + 6, bottomPx + 6);
+  }
+
+  // Keep canvas crisp and 3D framing centered in the unobstructed stage gap.
   const resizeObserver = new ResizeObserver(() => {
     renderer.resize();
+    updateSafeInsets();
   });
   resizeObserver.observe(stageEl);
+  if (ui.topbar) resizeObserver.observe(ui.topbar);
+  if (ui.storyCard) resizeObserver.observe(ui.storyCard);
+  if (ui.upperRow) resizeObserver.observe(ui.upperRow);
+  if (ui.bottomRow) resizeObserver.observe(ui.bottomRow);
 
   // --- Draw Helpers (Zero-Copy Views) ---
   function drawMazeTo(ctx, canvas, buffer) {
@@ -1084,6 +1125,30 @@ async function boot() {
     advanceMs: (ms) => sim.advance_ms(ms),
     setView: (v) => setView(v),
     goToBeat: (idx) => goToBeat(idx),
+    getNeuronScreenBounds: () => {
+      const vp = renderer.lastViewProj;
+      const nCount = sim.neuron_count();
+      const nv = new Float32Array(wasmMemory.buffer, sim.neuron_instance_ptr(), nCount * 8);
+      const rect = renderer.canvas.getBoundingClientRect();
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (let i = 0; i < nCount; i++) {
+        const x = nv[i * 8], y = nv[i * 8 + 1], z = nv[i * 8 + 2];
+        const cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12];
+        const cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13];
+        const cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15] || 1;
+        const sx = rect.left + ((cx / cw) * 0.5 + 0.5) * rect.width;
+        const sy = rect.top + (0.5 - (cy / cw) * 0.5) * rect.height;
+        if (sx < minX) minX = sx;
+        if (sx > maxX) maxX = sx;
+        if (sy < minY) minY = sy;
+        if (sy > maxY) maxY = sy;
+      }
+      return {
+        minX, maxX, minY, maxY,
+        safeTop: renderer.safeTopPx,
+        safeBottom: renderer.safeBottomPx,
+      };
+    },
   };
 
   function syncHudStats() {
@@ -1239,6 +1304,7 @@ async function boot() {
   setView('story');
   goToBeat(0);
   syncHudStats();
+  updateSafeInsets();
   requestAnimationFrame(frame);
 }
 
