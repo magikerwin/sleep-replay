@@ -170,6 +170,40 @@ function buildWireSphereLines(radius, latCount = 5, lonCount = 8, segs = 64) {
   return new Float32Array(verts);
 }
 
+// Build crisp two-plane 8x8 tensor stack wireframe guides matching the AI/ML layout 1:1.
+function buildTensorStackLines(spacing = 0.44, yLow = -0.96, yHigh = 0.96) {
+  const verts = [];
+  const half = 3.5 * spacing; // 1.54
+  const pad = half + 0.14;
+  const planes = [yLow, yHigh];
+  for (const y of planes) {
+    for (let i = 0; i < 8; i++) {
+      const c = (i - 3.5) * spacing;
+      // X-aligned grid line.
+      verts.push(-half, y, c, half, y, c);
+      // Z-aligned grid line.
+      verts.push(c, y, -half, c, y, half);
+    }
+    // Outer frame border slightly padded around the 8x8 nodes.
+    verts.push(-pad, y, -pad, pad, y, -pad);
+    verts.push(pad, y, -pad, pad, y, pad);
+    verts.push(pad, y, pad, -pad, y, pad);
+    verts.push(-pad, y, pad, -pad, y, -pad);
+  }
+  // 4 subtle vertical corner pillars connecting Replay Buffer plane -> Base Model plane.
+  const corners = [
+    [-pad, -pad], [pad, -pad], [pad, pad], [-pad, pad],
+  ];
+  for (const [cx, cz] of corners) {
+    verts.push(cx, yLow, cz, cx, yHigh, cz);
+  }
+  return {
+    lower: new Float32Array(verts.slice(0, (16 + 4) * 6)),
+    upper: new Float32Array(verts.slice((16 + 4) * 6, (32 + 8) * 6)),
+    pillars: new Float32Array(verts.slice((32 + 8) * 6)),
+  };
+}
+
 const WIRE_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 uniform mat4 uViewProj;
@@ -210,8 +244,10 @@ layout(location = 2) in vec4 aInst1; // [flash, layer, hue_id, scale]
 
 uniform mat4 uViewProj;
 uniform vec3 uCamPos;
+uniform float uDomainMix;
 
 out vec3 vNormal;
+out vec3 vWorldPos;
 out vec3 vViewDir;
 out float vNormV;
 out float vFlash;
@@ -219,8 +255,15 @@ out float vLayer;
 out float vHue;
 
 void main() {
-  vec3 worldPos = aInst0.xyz + aPos * aInst1.w;
-  vNormal = aPos;
+  // Morph smoothly between organic spherical somas (Neuro) and beveled compute voxels (AI/ML).
+  vec3 pAbs = abs(aPos);
+  float mMax = max(pAbs.x, max(pAbs.y, pAbs.z));
+  vec3 cubePos = (aPos / max(mMax, 0.001)) * 0.78;
+  vec3 morphed = mix(aPos, mix(cubePos, aPos, 0.14), uDomainMix);
+  float scale = aInst1.w * mix(1.0, 1.12, uDomainMix);
+  vec3 worldPos = aInst0.xyz + morphed * scale;
+  vNormal = morphed;
+  vWorldPos = worldPos;
   vViewDir = normalize(uCamPos - worldPos);
   vNormV = aInst0.w;
   vFlash = aInst1.x;
@@ -231,7 +274,9 @@ void main() {
 
 const NEURON_FS = `#version 300 es
 precision highp float;
+uniform float uDomainMix;
 in vec3 vNormal;
+in vec3 vWorldPos;
 in vec3 vViewDir;
 in float vNormV;
 in float vFlash;
@@ -248,19 +293,29 @@ vec3 palette(float id) {
 }
 
 void main() {
-  vec3 n = normalize(vNormal);
+  vec3 nSmooth = normalize(vNormal);
+  vec3 dpdx = dFdx(vWorldPos);
+  vec3 dpdy = dFdy(vWorldPos);
+  vec3 nFlat = normalize(cross(dpdx, dpdy));
+  // Blend organic cell shading (Neuro) with crisp flat-faceted silicon shading (AI/ML).
+  vec3 n = normalize(mix(nSmooth, nFlat, uDomainMix * 0.85));
   vec3 v = normalize(vViewDir);
   float ndotv = clamp(dot(n, v), 0.0, 1.0);
-  float fresnel = pow(1.0 - ndotv, 2.2);
+  float fresnel = pow(1.0 - ndotv, mix(2.2, 3.2, uDomainMix));
 
-  // Rest hue: inner shell cyan, outer shell amber gold.
-  vec3 baseCol = mix(vec3(0.18, 0.62, 0.92), vec3(0.92, 0.66, 0.18), vLayer);
+  vec3 neuroRest = mix(vec3(0.18, 0.62, 0.92), vec3(0.92, 0.66, 0.18), vLayer);
+  vec3 aiRest = mix(vec3(0.12, 0.78, 0.98), vec3(0.98, 0.74, 0.24), vLayer);
+  vec3 baseCol = mix(neuroRest, aiRest, uDomainMix);
   vec3 flashCol = palette(vHue);
   vec3 coreCol = mix(baseCol, flashCol, clamp(vFlash * 1.15, 0.0, 1.0));
 
-  float light = 0.35 + 0.65 * clamp(dot(n, normalize(vec3(0.4, 0.8, 0.5))), 0.0, 1.0);
+  vec3 keyDir = normalize(vec3(0.4, 0.8, 0.5));
+  float light = mix(0.35, 0.42, uDomainMix) + 0.65 * clamp(dot(n, keyDir), 0.0, 1.0);
+  vec3 halfVec = normalize(keyDir + v);
+  float spec = pow(clamp(dot(n, halfVec), 0.0, 1.0), 28.0) * 0.55 * uDomainMix;
   float emissive = 0.15 + 0.35 * vNormV + 2.65 * vFlash;
-  vec3 rgb = coreCol * (light * 0.65 + fresnel * 0.85) * emissive;
+  vec3 rgb = coreCol * (light * 0.65 + fresnel * mix(0.85, 1.05, uDomainMix)) * emissive;
+  rgb += vec3(0.82, 0.94, 1.0) * spec * (0.4 + vFlash);
   rgb += vec3(0.95, 0.97, 1.0) * pow(vFlash, 2.2) * 0.85;
 
   fragColor = vec4(rgb, 1.0);
@@ -290,17 +345,29 @@ void main() {
 
 const PULSE_FS = `#version 300 es
 precision highp float;
+uniform float uDomainMix;
 in vec2 vUv;
 in vec3 vColor;
 in float vAlpha;
 out vec4 fragColor;
 
 void main() {
+  // Organic mode: soft radial action-potential orb.
   float d2 = dot(vUv, vUv);
   if (d2 > 1.0) discard;
-  float halo = exp(-d2 * 6.5);
-  float core = exp(-d2 * 22.0);
-  vec3 rgb = vColor * halo * 1.15 + vec3(1.0) * core * 0.38;
+  float orbHalo = exp(-d2 * 6.5);
+  float orbCore = exp(-d2 * 22.0);
+  vec3 orbRgb = vColor * orbHalo * 1.15 + vec3(1.0) * orbCore * 0.38;
+
+  // AI/ML mode: crisp diamond/chip digital data packet with subtle cross-glint.
+  vec2 a = abs(vUv);
+  float diamond = a.x + a.y;
+  float chipCore = smoothstep(0.36, 0.14, max(a.x, a.y));
+  float chipHalo = exp(-diamond * 4.4);
+  float crossFlare = (exp(-a.x * 16.0 - a.y * 2.8) + exp(-a.y * 16.0 - a.x * 2.8)) * 0.24;
+  vec3 pktRgb = vColor * (chipHalo * 1.1 + crossFlare) + vec3(0.95, 0.99, 1.0) * chipCore * 0.52;
+
+  vec3 rgb = mix(orbRgb, pktRgb, uDomainMix);
   fragColor = vec4(rgb * vAlpha, 1.0);
 }`;
 
@@ -348,6 +415,7 @@ in vec2 vUv;
 uniform sampler2D uScene;
 uniform sampler2D uBloom;
 uniform float uBloomStrength;
+uniform float uDomainMix;
 out vec4 fragColor;
 
 vec3 acesToneMap(vec3 x) {
@@ -362,10 +430,16 @@ vec3 acesToneMap(vec3 x) {
 void main() {
   vec3 scene = texture(uScene, vUv).rgb;
   vec3 bloom = texture(uBloom, vUv).rgb;
-  vec3 voidBg = vec3(0.0275, 0.0353, 0.0588); // #07090f
+  vec3 neuroVoid = vec3(0.0275, 0.0353, 0.0588); // Warm obsidian #07090f
+  vec3 aiVoid = vec3(0.0157, 0.0431, 0.0824);    // Deep slate blueprint #040b15
+  vec3 voidBg = mix(neuroVoid, aiVoid, uDomainMix);
+  // Subtle blueprint dot-grid visible only in AI/ML mode.
+  vec2 g = abs(fract(vUv * 28.0) - 0.5);
+  float dotGrid = smoothstep(0.47, 0.495, max(g.x, g.y)) * 0.012 * uDomainMix;
+  voidBg += vec3(0.22, 0.74, 0.97) * dotGrid;
+
   vec3 hdr = scene + bloom * uBloomStrength;
   vec3 mapped = acesToneMap(hdr * 1.08);
-  // Subtle vignette keeping obsidian corners deep and crisp.
   vec2 centered = vUv - 0.5;
   float vig = 1.0 - dot(centered, centered) * 0.42;
   vec3 finalCol = mix(voidBg, mapped * vig, clamp(length(mapped) * 12.0, 0.0, 1.0));
@@ -415,6 +489,11 @@ export class WebGLRenderer {
     this.safeBottomPx = 0;
     this.lastViewProj = new Float32Array(16);
 
+    // Visual aesthetic morph: 0.0 = organic Neuroscience spheres, 1.0 = AI/ML 8x8 tensor stack.
+    this.domainMix = 0.0;
+    this.targetDomainMix = 0.0;
+    this._lastSentLayoutMix = -1.0;
+
     // Check HDR float color buffer extension (optional; graceful RGBA8 fallback).
     this.hasFloatFbo = Boolean(gl.getExtension('EXT_color_buffer_float'));
 
@@ -423,6 +502,13 @@ export class WebGLRenderer {
     this._initFbos();
     this._bindCameraInput();
     this.resize();
+  }
+
+  setDomain(isMl, instant = false) {
+    this.targetDomainMix = isMl ? 1.0 : 0.0;
+    if (instant || this.reducedMotion) {
+      this.domainMix = this.targetDomainMix;
+    }
   }
 
   _initPrograms() {
@@ -442,6 +528,7 @@ export class WebGLRenderer {
     this.locNeuron = {
       uViewProj: gl.getUniformLocation(this.progNeuron, 'uViewProj'),
       uCamPos: gl.getUniformLocation(this.progNeuron, 'uCamPos'),
+      uDomainMix: gl.getUniformLocation(this.progNeuron, 'uDomainMix'),
     };
 
     this.progPulse = createProgram(gl, PULSE_VS, PULSE_FS);
@@ -449,6 +536,7 @@ export class WebGLRenderer {
       uViewProj: gl.getUniformLocation(this.progPulse, 'uViewProj'),
       uCamRight: gl.getUniformLocation(this.progPulse, 'uCamRight'),
       uCamUp: gl.getUniformLocation(this.progPulse, 'uCamUp'),
+      uDomainMix: gl.getUniformLocation(this.progPulse, 'uDomainMix'),
     };
 
     this.progBlur = createProgram(gl, FULLSCREEN_VS, BLUR_FS);
@@ -463,13 +551,14 @@ export class WebGLRenderer {
       uScene: gl.getUniformLocation(this.progComp, 'uScene'),
       uBloom: gl.getUniformLocation(this.progComp, 'uBloom'),
       uBloomStrength: gl.getUniformLocation(this.progComp, 'uBloomStrength'),
+      uDomainMix: gl.getUniformLocation(this.progComp, 'uDomainMix'),
     };
   }
 
   _initGeometry() {
     const gl = this.gl;
 
-    // 1. Geodesic wireframe shells (inner R=1.15, outer R=2.35).
+    // 1. Geodesic wireframe shells (inner R=1.15, outer R=2.35) for Neuroscience view.
     const innerLines = buildWireSphereLines(1.15, 5, 8, 64);
     this.innerWireCount = innerLines.length / 3;
     this.vaoInnerWire = gl.createVertexArray();
@@ -489,6 +578,22 @@ export class WebGLRenderer {
     gl.bufferData(gl.ARRAY_BUFFER, outerLines, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+    // 1b. Stacked 8x8 tensor planes + corner frame pillars for AI/ML view.
+    const tensor = buildTensorStackLines(0.44, -0.96, 0.96);
+    const makeStaticLineVao = (arr) => {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      return { vao, count: arr.length / 3 };
+    };
+    this.tensorLow = makeStaticLineVao(tensor.lower);
+    this.tensorHigh = makeStaticLineVao(tensor.upper);
+    this.tensorPillars = makeStaticLineVao(tensor.pillars);
 
     // 2. Dynamic synapse line buffer (MAX_SYNAPSES=2048 * 2 verts * 7 floats).
     this.maxSynapseFloats = 2048 * 14;
@@ -777,6 +882,20 @@ export class WebGLRenderer {
     const camRight = [view[0], view[4], view[8]];
     const camUp = [view[1], view[5], view[9]];
 
+    // Smoothly morph visual topology between Neuroscience spheres (0.0) and AI tensor stack (1.0).
+    if (this.domainMix !== this.targetDomainMix) {
+      const diff = this.targetDomainMix - this.domainMix;
+      const step = Math.min(1.0, dt * 6.0);
+      this.domainMix = Math.abs(diff) < 0.002 ? this.targetDomainMix : this.domainMix + diff * step;
+    }
+    if (Math.abs(this.domainMix - this._lastSentLayoutMix) > 0.0005) {
+      sim.set_layout_mix(this.domainMix);
+      this._lastSentLayoutMix = this.domainMix;
+    }
+    const mixVal = this.domainMix;
+    const neuroAlpha = 1.0 - mixVal;
+    const aiAlpha = mixVal;
+
     // Zero-copy Float32Array views directly into WASM linear memory.
     const buffer = wasmMemory.buffer;
     const neuronCount = sim.neuron_count();
@@ -797,22 +916,38 @@ export class WebGLRenderer {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
 
-    // Subtle wireframe shell guides.
+    // Guide cages: concentric geodesic spheres (Neuro) <-> 8x8 tensor planes (AI/ML).
     gl.depthMask(false);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(this.progWire);
     gl.uniformMatrix4fv(this.locWire.uViewProj, false, vp);
 
-    gl.bindVertexArray(this.vaoInnerWire);
-    gl.uniform4f(this.locWire.uColor, 0.22, 0.74, 0.97, isRecall ? 0.018 : 0.055);
-    gl.drawArrays(gl.LINES, 0, this.innerWireCount);
+    if (neuroAlpha > 0.01) {
+      gl.bindVertexArray(this.vaoInnerWire);
+      gl.uniform4f(this.locWire.uColor, 0.22, 0.74, 0.97, (isRecall ? 0.018 : 0.055) * neuroAlpha);
+      gl.drawArrays(gl.LINES, 0, this.innerWireCount);
 
-    gl.bindVertexArray(this.vaoOuterWire);
-    gl.uniform4f(this.locWire.uColor, 0.98, 0.75, 0.14, isRecall ? 0.08 : 0.042);
-    gl.drawArrays(gl.LINES, 0, this.outerWireCount);
+      gl.bindVertexArray(this.vaoOuterWire);
+      gl.uniform4f(this.locWire.uColor, 0.98, 0.75, 0.14, (isRecall ? 0.08 : 0.042) * neuroAlpha);
+      gl.drawArrays(gl.LINES, 0, this.outerWireCount);
+    }
 
-    // Dynamic synapses (additive-alpha glow lines).
+    if (aiAlpha > 0.01) {
+      gl.bindVertexArray(this.tensorLow.vao);
+      gl.uniform4f(this.locWire.uColor, 0.22, 0.78, 0.98, (isRecall ? 0.05 : 0.16) * aiAlpha);
+      gl.drawArrays(gl.LINES, 0, this.tensorLow.count);
+
+      gl.bindVertexArray(this.tensorHigh.vao);
+      gl.uniform4f(this.locWire.uColor, 0.98, 0.75, 0.14, (isRecall ? 0.24 : 0.14) * aiAlpha);
+      gl.drawArrays(gl.LINES, 0, this.tensorHigh.count);
+
+      gl.bindVertexArray(this.tensorPillars.vao);
+      gl.uniform4f(this.locWire.uColor, 0.75, 0.52, 0.99, (isRecall ? 0.06 : 0.18) * aiAlpha);
+      gl.drawArrays(gl.LINES, 0, this.tensorPillars.count);
+    }
+
+    // Dynamic synapses / tensor buses (additive-alpha glow lines).
     if (synVertCount > 0) {
       gl.blendFunc(gl.ONE, gl.ONE);
       gl.useProgram(this.progLine);
@@ -823,18 +958,19 @@ export class WebGLRenderer {
       gl.drawArrays(gl.LINES, 0, synVertCount);
     }
 
-    // Instanced icosphere neurons (opaque depth write for clean occlusion).
+    // Instanced nodes: organic icospheres (Neuro) <-> beveled compute voxels (AI/ML).
     gl.disable(gl.BLEND);
     gl.depthMask(true);
     gl.useProgram(this.progNeuron);
     gl.uniformMatrix4fv(this.locNeuron.uViewProj, false, vp);
     gl.uniform3fv(this.locNeuron.uCamPos, camPos);
+    gl.uniform1f(this.locNeuron.uDomainMix, mixVal);
     gl.bindVertexArray(this.vaoNeuron);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vboNeuronInst);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, neuronView);
     gl.drawElementsInstanced(gl.TRIANGLES, this.icoIndexCount, gl.UNSIGNED_SHORT, 0, neuronCount);
 
-    // Instanced traveling action-potential pulses (additive billboards).
+    // Instanced pulses: glowing spike orbs (Neuro) <-> diamond data packets (AI/ML).
     if (pulseCount > 0) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
@@ -843,6 +979,7 @@ export class WebGLRenderer {
       gl.uniformMatrix4fv(this.locPulse.uViewProj, false, vp);
       gl.uniform3fv(this.locPulse.uCamRight, camRight);
       gl.uniform3fv(this.locPulse.uCamUp, camUp);
+      gl.uniform1f(this.locPulse.uDomainMix, mixVal);
       gl.bindVertexArray(this.vaoPulse);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vboPulseInst);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, pulseView);
@@ -883,6 +1020,7 @@ export class WebGLRenderer {
     gl.bindTexture(gl.TEXTURE_2D, this.bloomTexB);
     gl.uniform1i(this.locComp.uBloom, 1);
     gl.uniform1f(this.locComp.uBloomStrength, this.activeFloatFbo ? 0.92 : 0.78);
+    gl.uniform1f(this.locComp.uDomainMix, mixVal);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     gl.bindVertexArray(null);

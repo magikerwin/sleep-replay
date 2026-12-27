@@ -1,5 +1,5 @@
-import init, { SleepSnn } from './pkg/sleep_snn.js?v=2';
-import { WebGLRenderer } from './webgl_renderer.js?v=4';
+import init, { SleepSnn } from './pkg/sleep_snn.js?v=3';
+import { WebGLRenderer } from './webgl_renderer.js?v=5';
 
 const MODE_WAKE = 0;
 const MODE_DEEP_SLEEP = 1;
@@ -464,6 +464,7 @@ async function boot() {
     ui.lblNoiseToggle.textContent = d.noiseToggle;
     renderStoryCopy();
     syncModeIndicators();
+    renderer.setDomain(isMl);
   }
 
   function syncModeIndicators() {
@@ -1139,12 +1140,14 @@ async function boot() {
         recalled,
         primaryPath: [...primaryPath],
         floatFbo: renderer.activeFloatFbo,
+        domainMix: renderer.domainMix,
         fps: smoothedFps,
       };
     },
     advanceMs: (ms) => sim.advance_ms(ms),
     setView: (v) => setView(v),
     goToBeat: (idx) => goToBeat(idx),
+    setDomain: (isMl, instant = false) => renderer.setDomain(isMl, instant),
     getNeuronScreenBounds: () => {
       const vp = renderer.lastViewProj;
       const nCount = sim.neuron_count();

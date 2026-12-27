@@ -257,6 +257,9 @@ pub struct SleepSnn {
     reverse_replay_count: u32,
     pruned_synapse_count: u32,
 
+    // Visual topology morph: 0.0 = concentric brain spheres, 1.0 = stacked 8x8 AI tensor planes.
+    layout_mix: f32,
+
     rng: XorShift64,
 }
 
@@ -336,6 +339,7 @@ impl SleepSnn {
             reverse_replay_count: 0,
             pruned_synapse_count: 0,
 
+            layout_mix: 0.0,
             rng: XorShift64::new(0x51EE_95AA_CAFE_BABE),
         };
         sim.init_topology_and_cross_projections();
@@ -544,6 +548,13 @@ impl SleepSnn {
         }
         self.refresh_render_buffers();
         self.refresh_telemetry();
+    }
+
+    /// Sets the visual geometry blend: 0.0 = concentric brain spheres, 1.0 = stacked 8x8 AI tensor planes.
+    /// Does not alter spiking physics, synapses, or memory state.
+    pub fn set_layout_mix(&mut self, mix: f32) {
+        self.layout_mix = mix.clamp(0.0, 1.0);
+        self.refresh_render_buffers();
     }
 
     // --- Counts & Lengths ---
@@ -1443,6 +1454,30 @@ impl SleepSnn {
         self.lfp_buf[LFP_LEN - 1] = sample;
     }
 
+    #[inline]
+    fn layout_pos(&self, i: usize) -> [f32; 3] {
+        let sx = self.pos_x[i];
+        let sy = self.pos_y[i];
+        let sz = self.pos_z[i];
+        let m = self.layout_mix;
+        if m <= 0.0001 {
+            return [sx, sy, sz];
+        }
+        // AI/ML view: two parallel 8x8 tensor planes matching the 2D state grid 1:1.
+        // Bottom plane (y = -0.96) = Experience Replay Buffer; top plane (y = +0.96) = Base Model.
+        let cell = i & 63;
+        let gx = (cell & 7) as f32 - 3.5;
+        let gz = (cell >> 3) as f32 - 3.5;
+        let ax = gx * 0.44;
+        let az = gz * 0.44;
+        let ay = if i < N_HIPP { -0.96 } else { 0.96 };
+        [
+            sx + (ax - sx) * m,
+            sy + (ay - sy) * m,
+            sz + (az - sz) * m,
+        ]
+    }
+
     fn refresh_render_buffers(&mut self) {
         // 1. Pack 128 instanced neurons: [x, y, z, v_norm, flash, layer, hue_id, scale]
         let v_div = match self.mode {
@@ -1460,9 +1495,10 @@ impl SleepSnn {
             } else {
                 1.0
             };
-            self.neuron_render_buf[base] = self.pos_x[i];
-            self.neuron_render_buf[base + 1] = self.pos_y[i];
-            self.neuron_render_buf[base + 2] = self.pos_z[i];
+            let pos = self.layout_pos(i);
+            self.neuron_render_buf[base] = pos[0];
+            self.neuron_render_buf[base + 1] = pos[1];
+            self.neuron_render_buf[base + 2] = pos[2];
             self.neuron_render_buf[base + 3] = v_norm * dim_hipp;
             self.neuron_render_buf[base + 4] = fl;
             self.neuron_render_buf[base + 5] = layer;
@@ -1498,21 +1534,23 @@ impl SleepSnn {
             };
             let alpha = base_alpha.clamp(0.0, 1.0);
             let boost = 1.0 + 1.8 * fl;
+            let p0 = self.layout_pos(pre);
+            let p1 = self.layout_pos(post);
 
             let off = k * SYNAPSE_STRIDE;
             // Pre vertex (slightly dimmer tail).
-            self.syn_render_buf[off] = self.pos_x[pre];
-            self.syn_render_buf[off + 1] = self.pos_y[pre];
-            self.syn_render_buf[off + 2] = self.pos_z[pre];
+            self.syn_render_buf[off] = p0[0];
+            self.syn_render_buf[off + 1] = p0[1];
+            self.syn_render_buf[off + 2] = p0[2];
             self.syn_render_buf[off + 3] = rgb[0] * boost * 0.72;
             self.syn_render_buf[off + 4] = rgb[1] * boost * 0.72;
             self.syn_render_buf[off + 5] = rgb[2] * boost * 0.72;
             self.syn_render_buf[off + 6] = alpha * 0.62;
 
             // Post vertex (brighter arrow head).
-            self.syn_render_buf[off + 7] = self.pos_x[post];
-            self.syn_render_buf[off + 8] = self.pos_y[post];
-            self.syn_render_buf[off + 9] = self.pos_z[post];
+            self.syn_render_buf[off + 7] = p1[0];
+            self.syn_render_buf[off + 8] = p1[1];
+            self.syn_render_buf[off + 9] = p1[2];
             self.syn_render_buf[off + 10] = rgb[0] * boost;
             self.syn_render_buf[off + 11] = rgb[1] * boost;
             self.syn_render_buf[off + 12] = rgb[2] * boost;
@@ -1525,10 +1563,12 @@ impl SleepSnn {
             let post = self.pulse_post[p] as usize;
             let t = self.pulse_t[p];
             let rgb = hue_rgb(self.pulse_hue[p]);
+            let p0 = self.layout_pos(pre);
+            let p1 = self.layout_pos(post);
 
-            let x = self.pos_x[pre] + (self.pos_x[post] - self.pos_x[pre]) * t;
-            let y = self.pos_y[pre] + (self.pos_y[post] - self.pos_y[pre]) * t;
-            let z = self.pos_z[pre] + (self.pos_z[post] - self.pos_z[pre]) * t;
+            let x = p0[0] + (p1[0] - p0[0]) * t;
+            let y = p0[1] + (p1[1] - p0[1]) * t;
+            let z = p0[2] + (p1[2] - p0[2]) * t;
             let fade = (t * PI).sin().max(0.35);
 
             let off = p * PULSE_STRIDE;
