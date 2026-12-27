@@ -76,7 +76,7 @@ const STDP_WINDOW_CTX_MS: f32 = 36.0;
 const STDP_A_PLUS_HIPP: f32 = 1.18;
 const STDP_REV_FACTOR: f32 = 0.76;
 const STDP_REV_CAP: f32 = 0.54;
-const STDP_ETA_CTX: f32 = 0.135;
+const STDP_ETA_CTX: f32 = 0.095;
 
 const CROSS_LAYER_INIT_W: f32 = 0.36;
 const CROSS_LAYER_MAX_W: f32 = 0.52;
@@ -84,9 +84,8 @@ const CROSS_LAYER_GAIN_WAKE: f32 = 0.45;
 const CROSS_LAYER_GAIN_SLEEP_FWD: f32 = 2.00;
 const CROSS_LAYER_GAIN_SLEEP_REV: f32 = 0.50;
 
-const SHY_DECAY_HIPP: f32 = 0.9985;
-const SHY_DECAY_CTX: f32 = 0.99990;
-const SHY_TAG_STABILIZE: f32 = 0.095;
+const SHY_DECAY_HIPP: f32 = 0.9987;
+const SHY_TAG_STABILIZE: f32 = 0.14;
 const PRUNE_THRESHOLD: f32 = 0.12;
 
 const GOLDEN_ANGLE: f32 = PI * (3.0 - 2.236_068); // pi * (3 - sqrt(5))
@@ -514,14 +513,16 @@ impl SleepSnn {
         let speed = speed_mult.clamp(0.1, 3.0);
 
         // Scale to 1 ms simulation substeps (relative to ~60 Hz baseline frame = 16.67 ms).
+        // Deep Sleep runs exactly 10x faster than Wake (~300 ms/s vs ~30 ms/s) while
+        // visual pulses travel in wall-clock time so every wave stays crystal-clear.
         let frame_scale = dt * 60.0;
         let substeps_per_frame = match self.mode {
-            MODE_DEEP_SLEEP => 12.0 * speed * frame_scale, // 10x accelerated SWR replay
-            MODE_RECALL => 1.5 * speed * frame_scale, // crisp visible outer-shell wave
-            _ => 1.2 * speed * frame_scale, // calm daytime theta cadence
+            MODE_DEEP_SLEEP => 5.0 * speed * frame_scale, // 10x accelerated SWR replay
+            MODE_RECALL => 0.85 * speed * frame_scale, // crisp visible outer-shell wave
+            _ => 0.5 * speed * frame_scale, // calm daytime theta cadence
         };
 
-        self.substep_acc = (self.substep_acc + substeps_per_frame).min(48.0);
+        self.substep_acc = (self.substep_acc + substeps_per_frame).min(32.0);
         let steps = self.substep_acc.floor() as usize;
         self.substep_acc -= steps as f32;
 
@@ -529,16 +530,8 @@ impl SleepSnn {
             self.step_ms();
         }
 
-        // Keep visual glow smooth even when fractional speed runs 0 substeps on a frame.
-        if steps == 0 {
-            let decay = (1.0 - 0.04 * frame_scale).clamp(0.80, 0.99);
-            for i in 0..N_TOTAL {
-                self.flash[i] *= decay;
-            }
-            for i in 0..N_HIPP {
-                self.hipp_cell_flash[i] *= decay;
-            }
-        }
+        // Advance visual orbs and flash decays in smooth wall-clock time across frames.
+        self.advance_visuals(dt, speed);
 
         self.refresh_render_buffers();
         self.refresh_telemetry();
@@ -825,17 +818,54 @@ impl SleepSnn {
         self.evt_dir.push(dir);
     }
 
-    fn push_pulse(&mut self, pre: u16, post: u16, delay_ms: f32, hue: u8) {
+    fn push_pulse(&mut self, pre: u16, post: u16, _delay_ms: f32, hue: u8) {
         if self.pulse_pre.len() >= MAX_PULSES {
             return;
+        }
+        // Keep pulses spaced cleanly along each axon rather than stacking into white blobs.
+        for p in 0..self.pulse_pre.len() {
+            if self.pulse_pre[p] == pre && self.pulse_post[p] == post && self.pulse_t[p] < 0.28 {
+                return;
+            }
         }
         self.pulse_pre.push(pre);
         self.pulse_post.push(post);
         self.pulse_t.push(0.0);
-        // Normalized traversal speed so orb reaches target right as axonal event arrives.
-        let speed = 1.0 / delay_ms.max(1.5);
+        // Wall-clock visual speed (fraction of axon length per second):
+        // radial violet cross-layer transfer takes ~380 ms; intra-shell hops take ~310 ms.
+        let speed = if hue == HUE_CROSS_VIOLET { 2.6 } else { 3.2 };
         self.pulse_speed.push(speed);
         self.pulse_hue.push(hue);
+    }
+
+    fn advance_visuals(&mut self, dt_sec: f32, speed: f32) {
+        let neuron_decay = (1.0 - dt_sec * 4.2).clamp(0.55, 0.99);
+        let syn_decay = (1.0 - dt_sec * 3.0).clamp(0.60, 0.99);
+        for i in 0..N_TOTAL {
+            self.flash[i] *= neuron_decay;
+        }
+        for i in 0..N_HIPP {
+            self.hipp_cell_flash[i] *= syn_decay;
+        }
+        for k in 0..self.syn_flash.len() {
+            self.syn_flash[k] *= syn_decay;
+        }
+
+        let pace = 0.65 + 0.35 * speed;
+        let mut p = self.pulse_pre.len();
+        while p > 0 {
+            p -= 1;
+            let next_t = self.pulse_t[p] + self.pulse_speed[p] * dt_sec * pace;
+            if next_t >= 1.0 {
+                self.pulse_pre.swap_remove(p);
+                self.pulse_post.swap_remove(p);
+                self.pulse_t.swap_remove(p);
+                self.pulse_speed.swap_remove(p);
+                self.pulse_hue.swap_remove(p);
+            } else {
+                self.pulse_t[p] = next_t;
+            }
+        }
     }
 
     fn weight_of(&self, pre: u16, post: u16) -> f32 {
@@ -847,19 +877,12 @@ impl SleepSnn {
     fn step_ms(&mut self) {
         self.sim_time_ms += 1.0;
 
-        // Visual & adaptive decays.
+        // Adaptation & refractory updates (visual glows decay in wall-clock time via advance_visuals).
         for i in 0..N_TOTAL {
-            self.flash[i] *= 0.90;
             self.adapt[i] *= 0.995;
             if self.refractory[i] > 0.0 {
                 self.refractory[i] = (self.refractory[i] - 1.0).max(0.0);
             }
-        }
-        for i in 0..N_HIPP {
-            self.hipp_cell_flash[i] *= 0.93;
-        }
-        for k in 0..self.syn_flash.len() {
-            self.syn_flash[k] *= 0.92;
         }
         self.swr_inhib *= 0.94;
         self.swr_power *= 0.955;
@@ -929,7 +952,7 @@ impl SleepSnn {
             if self.quiet_ms >= 28.0 && self.swr_inhib < 0.05 && self.evt_pre.is_empty() {
                 if let Some(seed_node) = self.pick_swr_trigger_node() {
                     self.v[seed_node] += 0.56;
-                    self.adapt[seed_node] += 0.95;
+                    self.adapt[seed_node] += 1.15;
                     // Decide whether seed node initiates toward a strong forward or reverse edge.
                     self.spike_dir[seed_node] = self.infer_node_launch_dir(seed_node);
                     self.swr_active_ms = 0.0;
@@ -940,22 +963,15 @@ impl SleepSnn {
                 }
             }
 
-            // Global multiplicative synaptic downscaling (SHY).
+            // Global multiplicative synaptic downscaling (SHY) applies only to fast hippocampal
+            // and daytime noise links; consolidated cortical weights stay monotonic & stable.
             for k in 0..self.syn_weight.len() {
-                match self.syn_kind[k] {
-                    SYN_HIPP_INTRA | SYN_DAYTIME_NOISE => {
-                        self.syn_weight[k] *= SHY_DECAY_HIPP;
-                    }
-                    SYN_CTX_INTRA => {
-                        self.syn_weight[k] *= SHY_DECAY_CTX;
-                    }
-                    _ => {}
+                if matches!(self.syn_kind[k], SYN_HIPP_INTRA | SYN_DAYTIME_NOISE) {
+                    self.syn_weight[k] *= SHY_DECAY_HIPP;
                 }
             }
 
             // O(1) swap_remove pruning of hippocampal/noise synapses below PRUNE_THRESHOLD.
-            // Slow-learning cortical synapses (SYN_CTX_INTRA) accumulate gradually from 0
-            // across multiple SWR bursts and are protected from early pruning.
             let mut k = self.syn_pre.len();
             while k > 0 {
                 k -= 1;
@@ -965,22 +981,6 @@ impl SleepSnn {
                     self.remove_synapse_swap(k);
                     self.pruned_synapse_count += 1;
                 }
-            }
-        }
-
-        // Advance traveling visual pulses.
-        let mut p = self.pulse_pre.len();
-        while p > 0 {
-            p -= 1;
-            let next_t = self.pulse_t[p] + self.pulse_speed[p];
-            if next_t >= 1.0 {
-                self.pulse_pre.swap_remove(p);
-                self.pulse_post.swap_remove(p);
-                self.pulse_t.swap_remove(p);
-                self.pulse_speed.swap_remove(p);
-                self.pulse_hue.swap_remove(p);
-            } else {
-                self.pulse_t[p] = next_t;
             }
         }
 
@@ -1108,7 +1108,7 @@ impl SleepSnn {
         let mut has_strong_out = [false; N_HIPP];
 
         for k in 0..self.syn_pre.len() {
-            if self.syn_kind[k] == SYN_HIPP_INTRA && self.syn_weight[k] >= 0.40 {
+            if self.syn_kind[k] == SYN_HIPP_INTRA && self.syn_weight[k] >= 0.32 {
                 let u = self.syn_pre[k] as usize;
                 let v = self.syn_post[k] as usize;
                 let w = self.syn_weight[k];
@@ -1468,7 +1468,7 @@ impl SleepSnn {
             self.neuron_render_buf[base + 5] = layer;
             self.neuron_render_buf[base + 6] = self.flash_hue[i];
             self.neuron_render_buf[base + 7] =
-                (if layer < 0.5 { 0.062 } else { 0.072 }) * (1.0 + 0.65 * fl) * (0.75 + 0.25 * dim_hipp);
+                (if layer < 0.5 { 0.044 } else { 0.050 }) * (1.0 + 1.25 * fl) * (0.78 + 0.22 * dim_hipp);
         }
 
         // 2. Pack dynamic synapse line buffer: 2 vertices x [x, y, z, r, g, b, alpha]
@@ -1484,20 +1484,20 @@ impl SleepSnn {
             let base_alpha = match kind {
                 SYN_CROSS_LAYER => {
                     if recall_active {
-                        0.03
+                        0.02
                     } else {
-                        0.06 + 0.52 * fl
+                        0.04 + 0.92 * fl
                     }
                 }
-                SYN_DAYTIME_NOISE => (0.14 + 0.35 * w) * if recall_active { 0.12 } else { 1.0 } + 0.35 * fl,
-                SYN_CTX_INTRA => (0.18 + 0.62 * w) + 0.65 * fl,
+                SYN_DAYTIME_NOISE => (0.14 + 0.35 * w) * if recall_active { 0.08 } else { 1.0 } + 0.45 * fl,
+                SYN_CTX_INTRA => (0.24 + 0.68 * w) + 0.85 * fl,
                 _ => {
-                    let dim = if recall_active { 0.08 } else { 1.0 };
-                    (0.12 + 0.55 * w) * dim + 0.65 * fl
+                    let dim = if recall_active { 0.06 } else { 1.0 };
+                    (0.14 + 0.55 * w) * dim + 0.85 * fl
                 }
             };
             let alpha = base_alpha.clamp(0.0, 1.0);
-            let boost = 1.0 + 0.9 * fl;
+            let boost = 1.0 + 1.8 * fl;
 
             let off = k * SYNAPSE_STRIDE;
             // Pre vertex (slightly dimmer tail).
@@ -1507,7 +1507,7 @@ impl SleepSnn {
             self.syn_render_buf[off + 3] = rgb[0] * boost * 0.72;
             self.syn_render_buf[off + 4] = rgb[1] * boost * 0.72;
             self.syn_render_buf[off + 5] = rgb[2] * boost * 0.72;
-            self.syn_render_buf[off + 6] = alpha * 0.55;
+            self.syn_render_buf[off + 6] = alpha * 0.62;
 
             // Post vertex (brighter arrow head).
             self.syn_render_buf[off + 7] = self.pos_x[post];
@@ -1529,17 +1529,17 @@ impl SleepSnn {
             let x = self.pos_x[pre] + (self.pos_x[post] - self.pos_x[pre]) * t;
             let y = self.pos_y[pre] + (self.pos_y[post] - self.pos_y[pre]) * t;
             let z = self.pos_z[pre] + (self.pos_z[post] - self.pos_z[pre]) * t;
-            let fade = (t * PI).sin().max(0.25);
+            let fade = (t * PI).sin().max(0.35);
 
             let off = p * PULSE_STRIDE;
             self.pulse_render_buf[off] = x;
             self.pulse_render_buf[off + 1] = y;
             self.pulse_render_buf[off + 2] = z;
-            self.pulse_render_buf[off + 3] = rgb[0] * 1.45;
-            self.pulse_render_buf[off + 4] = rgb[1] * 1.45;
-            self.pulse_render_buf[off + 5] = rgb[2] * 1.45;
-            self.pulse_render_buf[off + 6] = 0.085 + 0.045 * fade;
-            self.pulse_render_buf[off + 7] = 0.95 * fade;
+            self.pulse_render_buf[off + 3] = rgb[0] * 1.25;
+            self.pulse_render_buf[off + 4] = rgb[1] * 1.25;
+            self.pulse_render_buf[off + 5] = rgb[2] * 1.25;
+            self.pulse_render_buf[off + 6] = 0.055 + 0.032 * fade;
+            self.pulse_render_buf[off + 7] = 0.88 * fade;
         }
     }
 

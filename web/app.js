@@ -1,5 +1,5 @@
-import init, { SleepSnn } from './pkg/sleep_snn.js?v=1';
-import { WebGLRenderer } from './webgl_renderer.js?v=2';
+import init, { SleepSnn } from './pkg/sleep_snn.js?v=2';
+import { WebGLRenderer } from './webgl_renderer.js?v=3';
 
 const MODE_WAKE = 0;
 const MODE_DEEP_SLEEP = 1;
@@ -322,7 +322,7 @@ async function boot() {
   let sim;
   let renderer;
   try {
-    wasmExports = await init({ module_or_path: './pkg/sleep_snn_bg.wasm?v=1' });
+    wasmExports = await init({ module_or_path: './pkg/sleep_snn_bg.wasm?v=2' });
     sim = new SleepSnn();
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     renderer = new WebGLRenderer(glCanvas, { reducedMotion });

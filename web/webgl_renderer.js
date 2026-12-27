@@ -259,9 +259,9 @@ void main() {
   vec3 coreCol = mix(baseCol, flashCol, clamp(vFlash * 1.15, 0.0, 1.0));
 
   float light = 0.35 + 0.65 * clamp(dot(n, normalize(vec3(0.4, 0.8, 0.5))), 0.0, 1.0);
-  float emissive = 0.28 + 0.42 * vNormV + 1.85 * vFlash;
+  float emissive = 0.15 + 0.35 * vNormV + 2.65 * vFlash;
   vec3 rgb = coreCol * (light * 0.65 + fresnel * 0.85) * emissive;
-  rgb += vec3(0.95, 0.97, 1.0) * pow(vFlash, 2.5) * 0.65;
+  rgb += vec3(0.95, 0.97, 1.0) * pow(vFlash, 2.2) * 0.85;
 
   fragColor = vec4(rgb, 1.0);
 }`;
@@ -298,9 +298,9 @@ out vec4 fragColor;
 void main() {
   float d2 = dot(vUv, vUv);
   if (d2 > 1.0) discard;
-  float halo = exp(-d2 * 4.2);
-  float core = exp(-d2 * 16.0);
-  vec3 rgb = vColor * halo * 1.15 + vec3(1.0) * core * 0.9;
+  float halo = exp(-d2 * 6.5);
+  float core = exp(-d2 * 22.0);
+  vec3 rgb = vColor * halo * 1.15 + vec3(1.0) * core * 0.38;
   fragColor = vec4(rgb * vAlpha, 1.0);
 }`;
 
