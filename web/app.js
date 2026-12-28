@@ -110,24 +110,24 @@ const OVERLOAD_PATHS = [
 
 const STORY_BEATS = [
   {
-    bridgeNeuro: '🧠 Brain: Recurrent SNN',
-    bridgeMl: '🤖 AI: Buffer → 4-Layer MLP',
+    bridgeNeuro: '🧠 Brain: Live Memory',
+    bridgeMl: '🤖 AI: Log → Model',
     neuro: {
-      step: 'Meet the Map',
-      question: 'First: how does this 3D brain learn one memory?',
-      body: 'Dots are neurons; <span class="hl-cyan">recurrent links</span> wire paths as you walk. Brains split memory into a fast <span class="hl-cyan">blue core</span> and a slow <span class="hl-gold">gold shell</span>.',
-      mazeTitle: '2D World',
-      mazeCaption: '64 tiles = 64 blue cells',
+      step: 'Everyday Intuition',
+      question: 'What is a "memory" inside your brain?',
+      body: 'Picture walking a <span class="hl-cyan">new route</span> (Home → Café). Each step fires a <span class="hl-cyan">blue cell</span>; cells firing in order <span class="hl-cyan">wire together</span>. Your <span class="hl-gold">gold long-term shell</span> is still empty.',
+      mazeTitle: 'New Route',
+      mazeCaption: 'Home → Café = 1 memory',
       action: '',
       actionTone: '',
       next: 'Next →',
     },
     ml: {
-      step: 'Meet the Map',
-      question: 'First: how does an AI mirror those exact two layers?',
-      body: 'Left is a passive <span class="hl-cyan">Replay Buffer</span> (stored states, no lateral links). Right is a feed-forward <span class="hl-gold">4-layer MLP</span> trained left-to-right.',
-      mazeTitle: '2D States',
-      mazeCaption: '64 states = 64 left buffer nodes',
+      step: 'Everyday Intuition',
+      question: 'How does an AI hold one new experience?',
+      body: 'Picture a bot learning a <span class="hl-cyan">new route</span> (Start → Goal). Each step saves to the <span class="hl-cyan">blue log</span> (left). The <span class="hl-gold">gold main model</span> (right) is still empty until training.',
+      mazeTitle: 'New Episode',
+      mazeCaption: 'Start → Goal = 1 episode',
       action: '',
       actionTone: '',
       next: 'Next →',
@@ -1136,6 +1136,28 @@ async function boot() {
         ctx.beginPath();
         ctx.arc(ex, ey, Math.max(3.6, w * 0.02), 0, Math.PI * 2);
         ctx.fill();
+        if (storyBeat === 0 && currentView === 'story') {
+          const isMl = domain === 'ml';
+          const drawTag = (text, tx, ty, align, color) => {
+            ctx.font = `700 ${Math.round(w * 0.095)}px system-ui, -apple-system, sans-serif`;
+            ctx.textBaseline = 'middle';
+            const tw = ctx.measureText(text).width;
+            const padX = Math.max(4, w * 0.028);
+            const ph = Math.round(w * 0.125);
+            const bx = align === 'left' ? tx : tx - (tw + padX * 2) * 0.5;
+            const by = ty - ph * 0.5;
+            ctx.fillStyle = 'rgba(5, 8, 17, 0.88)';
+            ctx.fillRect(bx, by, tw + padX * 2, ph);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(bx, by, tw + padX * 2, ph);
+            ctx.fillStyle = color;
+            ctx.textAlign = 'left';
+            ctx.fillText(text, bx + padX, ty + 0.5);
+          };
+          drawTag(isMl ? 'Start' : 'Home', sx + cellW * 0.56, sy, 'left', '#7dd3fc');
+          drawTag(isMl ? 'Goal' : 'Café', ex, Math.min(h - w * 0.08, ey + cellH * 1.15), 'center', '#f9a8d4');
+        }
       }
       ctx.restore();
     }
@@ -1419,13 +1441,13 @@ async function boot() {
     if (storyBeat === 0) {
       // Compact 1-line color key for cold readers before introducing percentages.
       ui.storyStLbl.textContent = 'Blue';
-      ui.storyStVal.textContent = isMl ? 'Buffer' : 'Fast Core';
+      ui.storyStVal.textContent = isMl ? 'Log' : 'Temp';
       ui.storyStVal.className = 'story-stat-v color-cyan';
       ui.storyLtLbl.textContent = 'Violet';
-      ui.storyLtVal.textContent = 'Transfer';
+      ui.storyLtVal.textContent = isMl ? 'Train' : 'Copy';
       ui.storyLtVal.className = 'story-stat-v color-violet';
       ui.storyNoiseLbl.textContent = 'Gold';
-      ui.storyNoiseVal.textContent = isMl ? 'Model' : 'Slow Shell';
+      ui.storyNoiseVal.textContent = isMl ? 'Model' : 'Long-Term';
       ui.storyNoiseVal.className = 'story-stat-v color-gold';
     } else if (storyBeat === 2) {
       ui.storyStLbl.textContent = slowLbl;
