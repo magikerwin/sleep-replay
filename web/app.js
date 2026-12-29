@@ -102,7 +102,7 @@ const DOMAIN_LABELS = {
 const CLEAN_DEMO_PATH = [8, 9, 10, 18, 26, 34, 42, 43];
 const WARMUP_PATH = [10, 18, 26, 34, 42, 43, 44];
 const OVERLOAD_PATHS = [
-  [0, 1, 2, 10, 18, 26, 34, 42],
+  [10, 18, 26, 34, 42, 43, 44], // Exact same Home -> Café route from Act 1
   [7, 15, 14, 22, 21, 29, 37, 45],
   [56, 48, 40, 32, 33, 34, 35, 36],
   [59, 51, 43, 35, 27, 19, 11, 3],
@@ -115,46 +115,46 @@ const STORY_BEATS = [
     neuro: {
       step: 'Everyday Intuition',
       question: 'What is a "memory" inside your brain?',
-      body: 'Picture walking a <span class="hl-cyan">new route</span> (Home → Café). Each step fires a <span class="hl-cyan">blue cell</span>; cells firing in order <span class="hl-cyan">wire together</span>. Your <span class="hl-gold">gold long-term shell</span> is still empty.',
+      body: 'Walk a <span class="hl-cyan">new route</span> (Home → Café). Your deep <span class="hl-cyan">hippocampus</span> pins each spot as a temporary wire. Your outer <span class="hl-gold">neocortex</span> (long-term) is still 0%.',
       mazeTitle: 'New Route',
       mazeCaption: 'Home → Café = 1 memory',
       action: '',
       actionTone: '',
-      next: 'Next →',
+      next: 'Add 3 More →',
     },
     ml: {
       step: 'Everyday Intuition',
       question: 'How does an AI hold one new experience?',
-      body: 'Picture a bot learning a <span class="hl-cyan">new route</span> (Start → Goal). Each step saves to the <span class="hl-cyan">blue log</span> (left). The <span class="hl-gold">gold main model</span> (right) is still empty until training.',
+      body: 'Walk a <span class="hl-cyan">new episode</span> (Start → Goal). The <span class="hl-cyan">blue log</span> (left) saves each step temporarily. The <span class="hl-gold">gold model</span> (right) is still 0%.',
       mazeTitle: 'New Episode',
       mazeCaption: 'Start → Goal = 1 episode',
       action: '',
       actionTone: '',
-      next: 'Next →',
+      next: 'Train 3 More →',
     },
   },
   {
     bridgeNeuro: '🧠 Cramming Overwrite',
     bridgeMl: '🤖 Catastrophic Forgetting',
     neuro: {
-      step: 'Why Cramming Crashes',
-      question: 'Why does pulling an all-nighter erase what you studied earlier?',
-      body: 'All memories share the same 64 blue cells. Cramming 4 routes traps <span class="hl-crimson">red noise</span> and overwrites old paths — while slow <span class="hl-gold">gold</span> stays at 0%.',
-      mazeTitle: '2D World',
-      mazeCaption: '4 crossing routes → hub clash',
+      step: 'No Rest · Overload',
+      question: 'What happens when 3 more routes hit the same pad?',
+      body: 'Your <span class="hl-cyan">hippocampus</span> is a small scratchpad. Without sleep to copy <span class="hl-cyan">Home → Café</span> to your <span class="hl-gold">gold cortex</span>, new routes cross the same cells and drown it in <span class="hl-crimson">red clutter</span>.',
+      mazeTitle: 'Same Pad',
+      mazeCaption: 'Same route buried by 3 new ones',
       action: 'Test Recall',
       actionTone: 'is-gold',
-      next: 'Next →',
+      next: 'Try Sleep →',
     },
     ml: {
-      step: 'Why Online Training Crashes',
-      question: 'Why do AI models forget old skills when trained on new data?',
-      body: 'All tasks share the same 64 nodes. Training straight on 4 rollouts packs <span class="hl-crimson">clutter</span> and wipes earlier skills — while the slow <span class="hl-gold">Base Model</span> learns 0%.',
-      mazeTitle: '2D States',
-      mazeCaption: '4 crossing rollouts → clash',
+      step: 'Online · Shared Net',
+      question: 'What happens when 3 more tasks hit the same weights?',
+      body: 'Without pausing to replay <span class="hl-cyan">Task 1</span> into the <span class="hl-gold">gold model</span>, training straight on 3 more rollouts crosses the same nodes and buries it in <span class="hl-crimson">clutter</span>.',
+      mazeTitle: 'Same Nodes',
+      mazeCaption: 'Task 1 buried by 3 new rollouts',
       action: 'Test Eval',
       actionTone: 'is-gold',
-      next: 'Next →',
+      next: 'Try Replay →',
     },
   },
   {
@@ -162,13 +162,13 @@ const STORY_BEATS = [
     bridgeMl: '🤖 Replay Distillation + Weight Decay',
     neuro: {
       step: 'Replay & Prune',
-      question: 'How does sleep lock in real memories while erasing noise?',
-      body: 'Go quiet. The <span class="hl-cyan">fast core</span> replays today\'s path at 10x speed via <span class="hl-violet">violet pulses</span> into the <span class="hl-gold">gold shell</span> — while un-replayed <span class="hl-crimson">red noise</span> fades away.',
+      question: 'How does sleep save Home → Café and clear the noise?',
+      body: 'Go quiet. Your <span class="hl-cyan">hippocampus</span> replays today\'s path at 10x speed via <span class="hl-violet">violet pulses</span> into your <span class="hl-gold">gold neocortex</span> — while random <span class="hl-crimson">red noise</span> fades away.',
       mazeTitle: '2D World',
       mazeCaption: '10x replay builds gold · noise vanishes',
       action: 'Add Noise',
       actionTone: '',
-      next: 'Next →',
+      next: 'Test Morning →',
     },
     ml: {
       step: 'Replay & Weight Decay',
@@ -178,7 +178,7 @@ const STORY_BEATS = [
       mazeCaption: '10x batch replay · clutter decays',
       action: 'Noisy Replay',
       actionTone: '',
-      next: 'Next →',
+      next: 'Eval Model →',
     },
   },
   {
@@ -186,10 +186,10 @@ const STORY_BEATS = [
     bridgeMl: '🤖 Standalone Eval (buffer off)',
     neuro: {
       step: 'The Proof',
-      question: 'Did the slow outer shell truly learn it — without the noise?',
-      body: 'Switch the inner <span class="hl-cyan">fast core</span> completely off and spark only the first <span class="hl-gold">outer shell</span> node. It walks all 8 tiles alone — the exact trick both brains and AI rely on.',
+      question: 'Did your outer neocortex truly learn Home → Café?',
+      body: 'Switch the inner <span class="hl-cyan">hippocampus</span> completely off and spark only the first <span class="hl-gold">gold cortex</span> node. It walks all 8 tiles alone — without the noise.',
       mazeTitle: '2D World',
-      mazeCaption: 'Dashed gold = outer shell only',
+      mazeCaption: 'Dashed gold = neocortex only',
       action: 'Replay Recall',
       actionTone: 'is-gold',
       next: 'Open Lab →',
@@ -578,38 +578,40 @@ async function boot() {
   function runAllNighterPreset() {
     hardReset();
     ui.presetStatus.textContent = domain === 'ml' ? 'Catastrophic Forgetting' : 'All-Nighter Overload';
-    primaryPath = [];
+    primaryPath = [...OVERLOAD_PATHS[0]];
     extraPaths = [];
+    for (const cell of primaryPath) {
+      sim.explore_cell(cell, 0);
+    }
+    syncModeIndicators();
 
     const flatSteps = [];
-    OVERLOAD_PATHS.forEach((p, pIdx) => {
-      p.forEach((cell) => flatSteps.push({ pIdx, cell }));
-    });
+    for (let pIdx = 1; pIdx < OVERLOAD_PATHS.length; pIdx++) {
+      for (const cell of OVERLOAD_PATHS[pIdx]) {
+        flatSteps.push({ pIdx, cell });
+      }
+    }
     let idx = 0;
     let curGroup = -1;
 
     const stepOverload = () => {
       if (idx < flatSteps.length) {
         const { pIdx, cell } = flatSteps[idx++];
-        if (pIdx === 0) {
-          primaryPath.push(cell);
-        } else {
-          if (pIdx !== curGroup) {
-            extraPaths.push([]);
-            curGroup = pIdx;
-          }
-          extraPaths[extraPaths.length - 1].push(cell);
+        if (pIdx !== curGroup) {
+          extraPaths.push([]);
+          curGroup = pIdx;
         }
+        extraPaths[extraPaths.length - 1].push(cell);
         // Heavy daytime noise + overlapping hubs without sleep consolidation.
-        sim.explore_cell(cell, 7);
+        sim.explore_cell(cell, 8);
         syncModeIndicators();
-        schedule(stepOverload, 52);
+        schedule(stepOverload, 42);
       } else {
         ui.mazeRecallStatus.textContent = 'Overloaded';
         ui.mazeRecallStatus.className = 'status-tag status-crimson';
       }
     };
-    stepOverload();
+    schedule(stepOverload, 160);
   }
 
   function runFragmentedPreset() {
